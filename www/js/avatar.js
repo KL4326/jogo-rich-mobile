@@ -493,10 +493,42 @@ export const HAND_ITEMS = {
     <path d="M152,188 Q158,194 153,203" stroke="${shade(skin, 0.88)}" stroke-width="5" fill="none" stroke-linecap="round"/>
     <path d="M152,188 Q158,194 153,203" stroke="${shade(skin, 0.7)}" stroke-width="1" fill="none" opacity=".6"/>
   </g>`,
+  // Caderno preto segurado ao lado do corpo, com a capa virada para quem olha
+  deathnote: (skin, id) => `<g class="handitem">
+    <defs><radialGradient id="${id}dz"><stop offset="0" stop-color="#b46bff" stop-opacity=".55"/><stop offset="1" stop-color="#6a1bff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${id}dc" x1="0" x2="1"><stop offset="0" stop-color="#2b2b33"/><stop offset=".5" stop-color="#121216"/><stop offset="1" stop-color="#050507"/></linearGradient></defs>
+    <circle cx="150" cy="214" r="30" fill="url(#${id}dz)"/>
+    <g transform="rotate(8 150 214)">
+      <rect x="133" y="190" width="36" height="48" rx="2.5" fill="url(#${id}dc)" stroke="#3a3a46" stroke-width="1.2"/>
+      <rect x="167" y="192" width="3" height="44" rx="1" fill="#e9e4d4"/>
+      <path d="M133,190 v48" stroke="#000" stroke-width="2.5"/>
+      <text x="151" y="210" font-size="6.2" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" text-anchor="middle" fill="#f2f2f2" letter-spacing=".3">DEATH</text>
+      <text x="151" y="218" font-size="6.2" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" text-anchor="middle" fill="#f2f2f2" letter-spacing=".3">NOTE</text>
+      <path d="M140,224 h22" stroke="#ffffff44" stroke-width=".8"/>
+    </g>
+    <path d="M136,196 Q136,190 142,190 L150,190 Q154,191 154,196 L154,206 Q153,210 148,210 L141,210 Q136,210 136,205 Z" fill="${skin}"/>
+    <path d="M138,197 h14 M138,201.5 h14 M138,206 h13" stroke="${shade(skin, 0.72)}" stroke-width="1.2" stroke-linecap="round"/>
+  </g>`,
 };
 
 // ===== Arte dos itens exclusivos (para vitrines e cartões) =====
 export const EXCL_ART = {
+  deathnote: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <defs><radialGradient id="xdz"><stop offset="0" stop-color="#b46bff" stop-opacity=".7"/><stop offset="1" stop-color="#6a1bff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="xdc" x1="0" x2="1"><stop offset="0" stop-color="#34343e"/><stop offset=".5" stop-color="#15151a"/><stop offset="1" stop-color="#050507"/></linearGradient></defs>
+    <circle cx="50" cy="50" r="46" fill="url(#xdz)"/>
+    <g transform="rotate(-8 50 50)">
+      <rect x="26" y="16" width="50" height="68" rx="3" fill="url(#xdc)" stroke="#4a4a58" stroke-width="1.5"/>
+      <rect x="74" y="18" width="4" height="64" rx="1" fill="#ece6d4"/>
+      <path d="M26,16 v68" stroke="#000" stroke-width="4"/>
+      <text x="52" y="45" font-size="10" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" text-anchor="middle" fill="#f4f4f4" letter-spacing=".5">DEATH</text>
+      <text x="52" y="58" font-size="10" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" text-anchor="middle" fill="#f4f4f4" letter-spacing=".5">NOTE</text>
+      <path d="M34,66 h34" stroke="#ffffff40" stroke-width="1"/>
+      <path d="M32,22 h30" stroke="#ffffff30" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <path class="xzap" d="M80,22 q4,-8 10,-6 q-6,2 -6,8 Z" fill="#c9a6ff"/>
+    <path class="xzap z2" d="M14,74 q-6,-4 -4,-10 q2,6 8,6 Z" fill="#c9a6ff"/>
+  </svg>`,
   mjolnir: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="xmj" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f5f9"/><stop offset=".5" stop-color="#9aa3b2"/><stop offset="1" stop-color="#5d6472"/></linearGradient>
       <radialGradient id="xmz"><stop offset="0" stop-color="#bfe9ff" stop-opacity=".9"/><stop offset="1" stop-color="#4da3ff" stop-opacity="0"/></radialGradient></defs>

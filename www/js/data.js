@@ -533,6 +533,9 @@ export const PRODUCT_TIERS = [
 export const EXCLUSIVES = [
   { id: 'mjolnir', name: 'Mjölnir', sub: 'O martelo do deus do trovão', icon: '🔨', fx: '⚡', tag: 'Lenda nórdica', cost: 5e13, needRebirth: true, // só quem renasceu nesta temporada pode comprar
     start: 1795639838733, end: 1795896600000, bonus: { all: 0.2 }, prestige: 25000, xp: 60000, desc: '+20% em toda a sua renda, para sempre' },
+  // Ano 26 (de 28/11 17h10 a 01/12 17h10, horário de Brasília)
+  { id: 'deathnote', name: 'Death Note', sub: 'O caderno da morte', icon: '📓', fx: '💀', tag: 'Lenda sombria', cost: 5e16, needRebirth: true,
+    start: 1795896600000, end: 1796155800000, bonus: { all: 0.3 }, prestige: 60000, xp: 150000, desc: '+30% em toda a sua renda, para sempre' },
 ];
 export const EXCL = Object.fromEntries(EXCLUSIVES.map((x) => [x.id, x]));
 
