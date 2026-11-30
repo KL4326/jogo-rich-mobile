@@ -178,8 +178,9 @@ function cashFxNow(d, x, y) {
   f.prev = C.s.cash;
   if (document.hidden) return;
   Object.assign(lastAct, { x, y });
-  f.from = cashShown() - d; f.t0 = performance.now(); f.dur = 700;
-  if (!f.raf) f.raf = requestAnimationFrame(cashLoop);
+  // gasto aparece na hora; ganho sobe contando rapidinho
+  if (d > 0) { f.from = cashShown() - d; f.t0 = performance.now(); f.dur = 450; if (!f.raf) f.raf = requestAnimationFrame(cashLoop); }
+  else { f.dur = 0; document.querySelectorAll('[data-live="cash"]').forEach((el) => { el.textContent = money(C.s.cash); }); }
   const pill = document.querySelector('.cashpill');
   if (!pill) return;
   pill.classList.remove('gain', 'spend'); void pill.offsetWidth; pill.classList.add(d > 0 ? 'gain' : 'spend');
@@ -301,7 +302,7 @@ const handlers = {
     act(() => (d.kind === 'borrow' ? G.borrow(C.s, v) : G.repay(C.s, v)), d.kind === 'borrow' ? '💳 Crédito liberado' : '✅ Pagamento feito');
     closeModal(); render();
   },
-  flow: () => modal(`<h3>📊 Seu dinheiro por dia</h3><div class="flow" data-live-html="flow"></div><p class="muted small">1 dia no jogo = 1 minuto de verdade.</p>`),
+  flow: () => modal(`<h3>📊 Seu dinheiro por dia</h3><div class="flow" data-live-html="flow"></div><p class="muted small">⏱️ Os valores “por dia” do jogo acontecem a cada <b>1 minuto real</b>. Já o <b>Ano</b> (temporada do ranking) é outra coisa: dura 3 dias reais.</p>`),
   news: () => modal(`<h3>📺 Jornal do Mercado</h3><div class="news" data-live-html="news20"></div>`),
   info: (d) => modal(INFO[d.k]),
   delfriend: (d) => confirmBox('Remover essa pessoa dos seus amigos?', () => { C.removeFriend(d.id); render(); }),
@@ -1244,15 +1245,18 @@ function playerCompaniesHTML() {
   const docs = Object.values(C.companies || {}).map((d) => (C.liveDoc ? C.liveDoc(d) : d)).sort((a, b) => b.price * (b.shares || 1e7) - a.price * (a.shares || 1e7));
   const filt = ui.sf || 'all';
   if (filt !== 'all' && filt !== 'jog' && filt !== 'mine') return '';
-  const list = filt === 'mine' ? docs.filter((d) => (s.fport || {})[d.id] || d.owner === C.uid) : docs;
+  const keep = (d) => (s.fport || {})[d.id] || d.owner === C.uid || d.seg === 'holding' || (d.nprod || 0) > 0 || d.profit > 0;
+  const all = filt === 'mine' ? docs.filter((d) => (s.fport || {})[d.id] || d.owner === C.uid) : docs;
+  const list = all.filter(keep), hidden = all.length - list.length;
   return `<h4 class="sec">🏢 Empresas dos jogadores</h4>
   ${list.length ? list.map((d) => {
     const h = (s.fport || {})[d.id];
     const mine = d.owner === C.uid;
     const seg = SEGMENT[d.seg];
     return `<div class="asset" data-act="pcomp" data-id="${d.id}">${compLogo(d)}<div class="grow"><b>${esc(d.name)}</b><small>${esc(d.ticker)} · ${mine ? '⭐ sua' : 'de ' + esc(d.ownerName || '?')} · ${seg ? seg.name : 'Holding'} · ${Math.round((d.float || 0) * 100)}% na bolsa</small>${h ? `<small class="up">🎒 ${fmt(h.q)} ações · +${money((h.q / G.COMP.shares) * Math.max(0, d.profit))}/dia</small>` : ''}</div>
-      <div class="right"><b>${price2(d.price)}</b><small class="${d.profit >= 0 ? 'up' : 'down'}">lucro ${fmt(d.profit)}/dia</small></div></div>`;
-  }).join('') : '<p class="emptyf">Nenhum jogador criou empresa ainda. Seja o primeiro em 🏭 Negócios → Minhas Empresas!</p>'}`;
+      <div class="right"><b>${money(d.price * (d.shares || G.COMP.shares))}</b><small class="muted">valor · ${price2(d.price)}/ação</small><small class="${d.profit >= 0 ? 'up' : 'down'}">lucro ${fmt(d.profit)}/dia</small></div></div>`;
+  }).join('') : '<p class="emptyf">Nenhum jogador criou empresa ainda. Seja o primeiro em 🏭 Negócios → Minhas Empresas!</p>'}
+  ${hidden ? `<small class="muted center rkcount">+ ${hidden} empresa(s) ainda sem produtos lançados (não aparecem até lançarem o 1º produto)</small>` : ''}`;
 }
 function openPlayerCompany(id) {
   const raw = (C.companies || {})[id]; if (!raw) return;
@@ -1340,7 +1344,7 @@ function vCassino() {
     const r = ui.lastReels || [6, 6, 6];
     game = `<div class="slotm"><div class="slottop">🎰 MAGNATA SLOTS</div><div class="reels">${r.map((x, i) => `<span id="reel${i}">${G.SLOT_SYMS[x]}</span>`).join('')}</div>
       <button class="btn gold full big" id="spinbtn" data-act="spin"><em>GIRAR!</em></button></div>
-      <div class="paytable">${G.SLOT_SYMS.map((sym, i) => `<span>${sym}${sym}${sym}<b>${G.SLOT_PAY[i]}x</b></span>`).join('')}<span>🍒🍒<b>2x</b></span></div>`;
+      <div class="paytable">${G.SLOT_SYMS.map((sym, i) => `<span>${sym}${sym}${sym}<b>${G.SLOT_PAY[i]}x</b></span>`).join('')}<span class="anypos">🍒 + 🍒 em qualquer posição<b>2x</b></span></div>`;
   } else if (t === 'roleta') {
     const k = ui.rbet || 'red';
     const n = ui.lastNum;
@@ -1413,7 +1417,7 @@ function vInicio() {
   const q = quest();
   return `
   ${scene()}
-  <div class="calbar" data-act="season"><span class="calic">📅</span><div class="grow"><b>Ano <span data-live="year"></span></b> <small>· dia <span data-live="yday"></span>/365</small><div class="bar thin gold"><i data-live-w="year"></i></div></div><div class="right"><small>Vira o ano em</small><b data-live="yearleft"></b></div></div>
+  <div class="calbar" data-act="season"><span class="calic">📅</span><div class="grow"><b>Ano <span data-live="year"></span></b> <small>· temporada de 3 dias reais</small><div class="bar thin gold"><i data-live-w="year"></i></div></div><div class="right"><small>Vira o ano em</small><b data-live="yearleft"></b></div></div>
   ${buffsLine()}
   <div class="stats3" data-act="flow">
     <div><small>Ganha por dia</small><b class="up" data-live="inc"></b></div>
@@ -1634,7 +1638,7 @@ function vNegocios(head) {
       <span class="bico s-${b.sector}">${b.icon}${lvl ? `<i class="lv">${lvl}</i>` : ''}<em class="wx ${wxCls(reg)}" title="${WXN[reg]}">${WX[reg]}</em></span>
       <div class="grow">
         <b>${b.name}</b>
-        <span class="pill money">+${money(profit)}/dia</span>
+        <span class="pill money">+${money(profit)}/dia</span>${reg === 1 ? `<small class="wxnote hot">🔥 Setor ${SECTOR[b.sector].name} em alta: +${Math.round((G.SECTOR_MULT[1] - 1) * 100)}% no lucro</small>` : reg === -1 ? `<small class="wxnote cold">❄️ Setor ${SECTOR[b.sector].name} em queda: −${Math.round((1 - G.SECTOR_MULT[-1]) * 100)}% no lucro (passa sozinho)</small>` : ''}
         ${lvl && ms ? `<div class="bar thin"><i style="width:${Math.min(100, ((lvl - prevMs) / (ms - prevMs)) * 100)}%"></i></div><small>⭐ ${ms - lvl} p/ dobrar</small>` : `<small>${lvl ? '⭐ nível máximo de bônus' : SECTOR[b.sector].name}</small>`}
       </div>
       ${costBtn('buybiz', { id: b.id }, cost, lvl ? `<em>▲ ${n}</em>` : '<em>Abrir</em>')}
@@ -2054,7 +2058,7 @@ function vRanking() {
       <div class="grow"><b>${p.home || ''} ${esc(p.n)}${p.me ? ' (você)' : ''}${((p.me ? Object.keys(s.excl || {}) : (C.friends[p.id] || {}).excl) || []).map((id) => (EXCL[id] ? ` <span class="exclmini">${EXCL[id].icon}</span>` : '')).join('')}${(p.me ? s.titles : (C.friends[p.id] || {}).titles) ? ` <span class="club">🏆${p.me ? s.titles : C.friends[p.id].titles}</span>` : ''}</b>${p.loading ? '' : `<small>⭐${p.l} · 💳${CARDS[p.c].name} · 🎖️${p.a} · ${G.STATUS[G.statusIdx(p.p || 0)].icon}${fmt(p.p)}${G.STATUS[G.statusIdx(p.p || 0)].club ? ' · <span class="club">👑 Clube</span>' : ''}</small><small class="${p.online || p.me ? 'up' : ''}">${p.me ? '🟢 você' : p.online ? '🟢 jogando agora' : '⚪ visto ' + ago(p.t)} · ${p.net >= 0 ? '+' : ''}${fmt(p.net || 0)}/dia</small>`}</div>
       <div class="right"><b class="${yearMode ? (p.w >= 0 ? 'up' : 'down') : ''}">${p.loading ? '…' : yearMode ? pctTxt(p.w) : money(p.w)}</b>${p.me ? '' : p.stranger ? (p.tag && !(s.sent || {})[p.id] ? `<button class="lnk" data-act="invitetag" data-tag="${esc(p.tag)}">+ convidar</button>` : (s.sent || {})[p.id] ? '<small class="muted">convidado</small>' : '') : global ? '' : `<button class="lnk" data-act="delfriend" data-id="${p.id}">remover</button>`}</div></div>`).join('')}</div>
   ${all.length > 6 ? `<small class="muted center rkcount">${all.length} jogadores · role a lista para ver todos ↕️</small>` : ''}`}
-  ${s.friends.length ? '' : '<p class="muted center">Ainda só você aqui! Adicione a família pela tag 👇</p>'}
+  ${s.friends.length || global || yearMode ? '' : '<p class="muted center">Ainda só você aqui! Adicione a família pela tag 👇</p>'}
   ${invitesCard()}${sentCard()}
   ${C.cloud ? '<button class="btn full blue" data-act="friendadd">👥 Adicionar amigo pela tag</button>' : '<p class="muted center">Ranking online disponível quando as contas estiverem ativadas.</p>'}
   ${(s.pixLog || []).length ? `<div class="box col pixlog"><b>💸 Últimos Pix</b>${s.pixLog.slice(0, 6).map((x) => `<div class="fr"><span>${x.dir === 'in' ? '⬇️ de' : '⬆️ para'} ${esc(x.name)} <small class="muted">${ago(x.t)}</small>${x.desc ? `<small class="pixdesc">💬 “${esc(x.desc)}”</small>` : ''}</span><b class="${x.dir === 'in' ? 'up' : 'down'}">${x.dir === 'in' ? '+' : '-'}${money(x.amount)}</b></div>`).join('')}</div>` : ''}
@@ -2098,7 +2102,7 @@ export function openHelp() {
   modal(`<h3>📖 Como jogar</h3>
   <div class="helpl">
   <p><span>🎯</span><span>Seja a pessoa <b>mais rica da família</b>. Sem ficar tocando na tela: aqui vence quem toma as <b>melhores decisões</b>.</span></p>
-  <p><span>⏱️</span><span><b>1 dia no jogo = 1 minuto real.</b> O dinheiro cai sozinho, até com o jogo fechado (por algumas horas).</span></p>
+  <p><span>⏱️</span><span><b>Valores “por dia” = a cada 1 minuto real.</b> O dinheiro cai sozinho, até com o jogo fechado (por algumas horas).</span></p>
   <p><span>🎓</span><span>Estude para pegar empregos melhores.</span></p>
   <p><span>🏭</span><span>Abra negócios e suba de nível. A cada 10, 25, 50… níveis o lucro dobra!</span></p>
   <p><span>🔥</span><span>Cada setor tem um <b>clima</b> que muda toda hora. Leia o 📺 jornal e invista no setor que vai esquentar.</span></p>

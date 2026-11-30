@@ -1567,3 +1567,7 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .offerrow em { font-style: normal; font-family: var(--display); color: var(--green-d); font-size: 18px; }
 .offerrow .more { font-size: 26px; color: var(--ink2); }
 .offermodal .exclrib { margin-right: 44px; }
+.biz .wxnote { display: block; font-size: 11.5px; font-weight: 700; margin-top: 2px; }
+.biz .wxnote.cold { color: #2a74d1; } .biz .wxnote.hot { color: #d24a12; }
+.paytable .anypos { grid-column: 1 / -1; }
+.asset .right .muted { font-size: 10.5px; }
