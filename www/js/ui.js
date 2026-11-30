@@ -441,6 +441,27 @@ const handlers = {
   setprice: (d) => { const c = G.findComp(C.s, d.id); const p = c.products.find((x) => x.tier === +d.t); ui.pp = { id: d.id, t: +d.t }; modal(`<h3>💲 Preço do ${esc(p.model)}</h3><p class="muted small">Custo por unidade: <b>${money(p.review.cost)}</b> · produtos parecidos: ~${money(G.marketRef(c.seg, p.tier, p.build.cfg))}. A crítica reavalia o custo-benefício na hora.</p><input id="newprice" type="number" inputmode="numeric" value="${p.build.price}"><button class="btn full" data-act="setpricego">Aplicar novo preço</button>`); },
   setpricego: () => { const r = act(() => G.setProductPrice(C.s, ui.pp.id, ui.pp.t, parseFloat(($('#newprice') || {}).value))); if (r) { closeModal(); toast(`🏷️ Preço atualizado · nota ${r.score} ${starsHTML(r.stars)}`, 'ok'); keepScroll(render); } },
   buyline: (d) => { const c = G.findComp(C.s, d.id); confirmBox(`Abrir mais uma <b>linha de produção</b> na ${esc(c.name)} por <b>${money(G.lineCost(c))}</b>?<br><small>Com ela você desenvolve mais um produto ao mesmo tempo. Cada linha extra tem manutenção de ${money(G.lineUpkeep(C.s, c))}/dia.</small>`, () => { const r = act(() => G.buyLine(C.s, d.id)); if (r) { closeModal(); toast(`🏭 Nova linha de produção! Agora são ${r.n}.`, 'gold'); keepScroll(render); } }); },
+  exoffer: (d) => { ui.exTo = null; ui.exPrice = ''; exOfferModal(d.id); },
+  exto: (d) => { ui.exPrice = ($('#exprice') || {}).value || ui.exPrice; ui.exTo = d.u; exOfferModal(d.id); },
+  exquick: (d) => { ui.exPrice = String(Math.round(+d.v)); const i = $('#exprice'); if (i) i.value = ui.exPrice; const l = $('#exprlabel'); if (l) l.textContent = money(+ui.exPrice); },
+  exofgo: async (d, el) => {
+    const v = parseFloat(($('#exprice') || {}).value);
+    if (!ui.exTo) return toast('⚠️ Escolha para quem oferecer', 'err');
+    el.disabled = true;
+    const r = await C.sendExOffer(d.id, ui.exTo, v);
+    el.disabled = false;
+    if (r) return toast('⚠️ ' + r, 'err');
+    closeModal(); toast(`🤝 Oferta enviada para <b>${esc((C.friends[ui.exTo] || {}).name || '')}</b>! Ela tem 24h para responder.`, 'ok'); keepScroll(render);
+  },
+  exofcancel: (d) => confirmBox('Liberar este item para fazer outra oferta?<br><small>Se a pessoa ainda aceitar a oferta antiga e você não tiver mais o item, o dinheiro dela volta automaticamente.</small>', () => { C.cancelExOffer(d.id); closeModal(); keepScroll(render); }),
+  offerview: (d) => openOffer(d.id),
+  offeryes: async (d, el) => {
+    el.disabled = true;
+    const r = await C.acceptExOffer(d.id);
+    if (typeof r === 'string') { el.disabled = false; return toast('⚠️ ' + r, 'err'); }
+    closeModal(); confetti(); toast(`🎉 ${r.x.icon} <b>${esc(r.x.name)}</b> agora é seu! Veja em 💎 Bens.`, 'gold'); render();
+  },
+  offerno: (d) => { C.declineExOffer(d.id); closeModal(); toast('Oferta recusada.', 'ok'); keepScroll(render); },
   rmprod: (d) => { const c = G.findComp(C.s, d.id); const p = c.products.find((x) => x.tier === +d.t); confirmBox(`Tirar <b>${esc(p.model)}</b> de produção? Ele para de vender e sai da loja. O dinheiro investido nele não volta, mas você pode desenvolver esse tipo de produto de novo depois (com outra montagem).`, () => { if (act(() => G.removeProduct(C.s, d.id, +d.t))) { toast('🗑️ Produto tirado de produção', 'ok'); C.pushCompanies && C.pushCompanies(); keepScroll(render); } }); },
   csub: (d) => { ui.csub = d.t; keepScroll(render); },
   devsug: (d) => { const i = $('#pmodel'); if (i) i.value = d.v; },
@@ -1399,7 +1420,7 @@ function vInicio() {
     <div><small>Gasta por dia</small><b class="down" data-live="exp"></b></div>
     <div class="more">›</div>
   </div>
-  ${exclusiveCards()}
+  ${offersCard()}${exclusiveCards()}
   ${riskCard()}
   ${invitesCard()}
   ${inboxCard()}
@@ -1898,6 +1919,49 @@ function openLoan(kind) {
 // ---------- BENS ----------
 const RAR = ['comum', 'comum', 'comum', 'raro', 'raro', 'raro', 'epico', 'epico', 'lendario', 'lendario'];
 const RARN = { comum: 'Comum', raro: 'Raro', epico: 'Épico', lendario: 'Lendário' };
+// ---------- ofertas de itens exclusivos ----------
+const OFFER_TTL = 24 * 3600_000;
+function exOfferBtn(x) {
+  const o = (C.s.exOffer || {})[x.id];
+  if (o && Date.now() - o.t < OFFER_TTL) return `<button class="btn sm ghost exsent" data-act="exofcancel" data-id="${x.id}">⏳ Oferta p/ ${esc(o.toName)}<small>${money(o.price)} · toque p/ liberar</small></button>`;
+  return C.cloud ? `<button class="btn sm blue" data-act="exoffer" data-id="${x.id}">🤝 Oferecer</button>` : '';
+}
+function exOfferModal(item) {
+  const s = C.s, x = EXCL[item];
+  const fr = s.friends.map((u) => [u, C.friends[u]]).filter(([, p]) => p);
+  ui.exTo = ui.exTo && fr.some(([u]) => u === ui.exTo) ? ui.exTo : null;
+  modal(`<h3>🤝 Oferecer ${x.icon} ${esc(x.name)}</h3>
+    <div class="exofhead"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><small class="muted">Preço original: ${money(x.cost)}</small></div></div>
+    <p class="muted small">Escolha para quem vender e o valor. A pessoa recebe a oferta na tela e tem 24h para aceitar. Se aceitar, o dinheiro cai na sua conta e o item (com o bônus e o prestígio) passa a ser dela.</p>
+    ${fr.length ? `<div class="exfriends">${fr.map(([u, p]) => `<button class="exfr ${ui.exTo === u ? 'on' : ''} ${(p.excl || []).includes(item) ? 'has' : ''}" data-act="exto" data-id="${item}" data-u="${u}" ${(p.excl || []).includes(item) ? 'disabled' : ''}>${avatarSVG(p.look, { size: 54 })}<b>${esc(p.name)}</b>${(p.excl || []).includes(item) ? '<small>já tem</small>' : ''}</button>`).join('')}</div>` : '<p class="emptyf">Adicione amigos pela tag no Ranking para poder fazer ofertas.</p>'}
+    <label class="exprice"><span>Valor da oferta (R$)</span><input id="exprice" type="number" inputmode="numeric" min="1" step="any" placeholder="ex.: ${Math.round(x.cost)}" value="${ui.exPrice || ''}"></label>
+    <div class="quick">${[0.5, 1, 1.5, 2].map((k) => `<button class="chipbtn" data-act="exquick" data-id="${item}" data-v="${x.cost * k}">${k === 1 ? 'Preço original' : k < 1 ? 'Metade' : `${k}×`}</button>`).join('')}</div>
+    <button class="btn gold full" data-act="exofgo" data-id="${item}" ${fr.length ? '' : 'disabled'}><em>Enviar oferta</em><span id="exprlabel">${ui.exPrice ? money(+ui.exPrice) : ''}</span></button>`);
+}
+export function onOffer(id) {
+  if (!modalOpen()) openOffer(id);
+  else toast(`🤝 Você recebeu uma oferta de item exclusivo!`, 'gold', undefined, () => openOffer(id));
+  if (ui.tab === 'inicio' && !modalOpen()) keepScroll(render);
+}
+function openOffer(id) {
+  const d = (C.offers || {})[id]; if (!d) return;
+  const x = EXCL[d.item]; if (!x) return;
+  const has = (C.s.excl || {})[d.item];
+  const left = OFFER_TTL - (Date.now() - (d.created || 0));
+  modal(`<div class="offermodal"><div class="exclrib">🤝 OFERTA DE ITEM EXCLUSIVO</div>
+    <div class="myexart big">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div>
+    <h3>${esc(x.name)}</h3><p class="muted">${esc(x.sub)}</p>
+    <div class="tags"><span class="pill gold">💰 ${esc(x.desc)}</span><span class="pill">✨ +${fmt(x.prestige)} prestígio</span></div>
+    <p><b>${esc(d.fromName)}</b> quer te vender por</p><div class="offerprice">${money(d.price)}</div>
+    <small class="muted">Preço original da loja: ${money(x.cost)} · vence em ${dur(Math.max(0, left))}</small>
+    ${has ? '<p class="warnbox">Você já tem esse item.</p>' : C.s.cash < d.price ? `<p class="warnbox">Falta dinheiro: você tem ${money(C.s.cash)} em conta.</p>` : ''}
+    <div class="btns"><button class="btn ghost" data-act="offerno" data-id="${id}">Recusar</button><button class="btn gold" data-act="offeryes" data-id="${id}" ${has || C.s.cash < d.price ? 'disabled' : ''}><em>Aceitar e pagar</em><span>${money(d.price)}</span></button></div></div>`);
+}
+function offersCard() {
+  const list = Object.entries(C.offers || {});
+  if (!list.length) return '';
+  return `<div class="offerscard">${list.map(([id, d]) => { const x = EXCL[d.item]; return x ? `<div class="offerrow" data-act="offerview" data-id="${id}"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div class="grow"><small>🤝 Oferta de ${esc(d.fromName)}</small><b>${esc(x.name)}</b><em>${money(d.price)}</em></div><span class="more">›</span></div>` : ''; }).join('')}</div>`;
+}
 function vBens() {
   const s = C.s;
   const sub = ui.sub.bens;
@@ -1906,7 +1970,7 @@ function vBens() {
   const head = title('💎', 'Coleção', 'bens') + subtabs([['veiculos', '🚗', 'Carros'], ['ceumar', '🛥️', 'Céu e Mar'], ['moradia', '🏠', 'Casas'], ['luxo', '💍', 'Luxo'], ['colecao', '🖼️', 'Coleção'], ['marcas', '🏷️', 'Marcas']]) + `
   <div class="wallet" data-act="status"><div><small>✨ Prestígio · ${G.statusOf(s).icon} ${G.statusOf(s).name} ›</small><b>${fmt(G.prestige(s))}</b></div><div class="right"><small>Coleção</small><b>${sub === 'marcas' ? owned : `${owned}/${list.length}`}</b></div></div>`;
   const ex = G.exclOwned(s);
-  const exStrip = ex.length ? `<div class="myexcl"><div class="myexhead">💎 Seus exclusivos</div>${ex.map((x) => { const holding = s.look && s.look.hand === x.id; return `<div class="myexitem${holding ? ' holding' : ''}"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div class="grow"><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${holding ? '✋ Na mão do personagem' : '🎒 Guardado'}</em></div>${HAND_ITEMS[x.id] ? `<button class="btn sm ${holding ? 'ghost' : 'gold'}" data-act="hand" data-id="${x.id}">${holding ? '🎒 Guardar' : '✋ Segurar'}</button>` : ''}</div>`; }).join('')}</div>` : '';
+  const exStrip = ex.length ? `<div class="myexcl"><div class="myexhead">💎 Seus exclusivos</div>${ex.map((x) => { const holding = s.look && s.look.hand === x.id; return `<div class="myexitem${holding ? ' holding' : ''}"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div class="grow"><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${holding ? '✋ Na mão do personagem' : '🎒 Guardado'}</em></div><div class="myexbtns">${HAND_ITEMS[x.id] ? `<button class="btn sm ${holding ? 'ghost' : 'gold'}" data-act="hand" data-id="${x.id}">${holding ? '🎒 Guardar' : '✋ Segurar'}</button>` : ''}${exOfferBtn(x)}</div></div>`; }).join('')}</div>` : '';
   if (sub === 'marcas') return head + exStrip + payBar() + `<div data-cardable>${vMarcas()}</div>`;
   if (sub === 'veiculos') return head + exStrip + payBar() + `<div data-cardable>${vCarros()}</div>`;
   return head + exStrip + payBar() + `
@@ -2179,3 +2243,4 @@ export function slowRefresh() {
   document.querySelectorAll('[data-live-html="flow"]').forEach((el) => { el.innerHTML = flowHTML(); });
 }
 export { ui };
+document.addEventListener('input', (e) => { if (e.target.id === 'exprice') { ui.exPrice = e.target.value; const l = document.getElementById('exprlabel'); if (l) l.textContent = +e.target.value > 0 ? money(+e.target.value) : ''; } });

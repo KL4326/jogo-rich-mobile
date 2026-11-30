@@ -5,7 +5,7 @@ import * as UI from './ui.js';
 import { money } from './ui.js';
 import * as Cloud from './cloud.js';
 import * as A from './audio.js';
-import { JOBS, GOODS, SEGMENT } from './data.js';
+import { JOBS, GOODS, SEGMENT, EXCL } from './data.js';
 
 const mk = new Market();
 const ctx = { s: null, mk, afterAction, friends: {}, companies: {}, cloud: Cloud.enabled, uid: null, addFriend, removeFriend, logout, answerEvent, sendPix };
@@ -383,7 +383,65 @@ const pendingPix = new Set(); // Pix que falharam (ex.: servidor sem cota): tent
 setInterval(() => { for (const id of [...pendingPix]) claimOne(id); }, 120_000);
 function watchPix() {
   if (!ctx.uid) return;
-  Cloud.watchIncoming(ctx.uid, (id) => claimOne(id));
+  Cloud.watchIncoming(ctx.uid, (id, d) => (d && d.kind === 'exoffer' ? offerArrived(id, d) : claimOne(id)));
+}
+// ===== Ofertas de itens exclusivos entre jogadores =====
+const OFFER_TTL = 24 * 3600_000;
+ctx.offers = {};
+function offerArrived(id, d) {
+  if (ctx.offers[id]) return;
+  if (Date.now() - (d.created || 0) > OFFER_TTL) { Cloud.claimPix(id).catch(() => {}); return; } // venceu
+  ctx.offers[id] = d;
+  const x = EXCL[d.item];
+  notify('🤝', `<b>${esc(d.fromName)}</b> te ofereceu o item exclusivo <b>${x ? x.icon + ' ' + esc(x.name) : 'exclusivo'}</b> por <b>${money(d.price)}</b>.`);
+  UI.onOffer(id);
+}
+ctx.sendExOffer = async (item, to, price) => {
+  const s = ctx.s, x = EXCL[item];
+  if (!ctx.uid) return 'Precisa estar online';
+  if (!x || !(s.excl || {})[item]) return 'Você não tem esse item';
+  if (!(price >= 1) || !Number.isFinite(price)) return 'Digite um valor válido';
+  if (!s.friends.includes(to)) return 'Escolha um amigo';
+  s.exOffer = s.exOffer || {};
+  const cur = s.exOffer[item];
+  if (cur && Date.now() - cur.t < OFFER_TTL) return 'Já existe uma oferta desse item esperando resposta';
+  try {
+    await Cloud.withTimeout(Cloud.sendPix(ctx.uid, s.name, to, Math.round(price), `Oferta: ${x.name}`.slice(0, 50), { kind: 'exoffer', item, price: Math.round(price) }), 10000);
+  } catch (e) { return 'Não foi possível enviar a oferta agora. Tente de novo.'; }
+  s.exOffer[item] = { to, toName: (ctx.friends[to] || {}).name || '?', price: Math.round(price), t: Date.now() };
+  afterAction(); pushCloud().catch(() => {});
+  return null;
+};
+ctx.cancelExOffer = (item) => { if (ctx.s.exOffer) delete ctx.s.exOffer[item]; afterAction(); };
+ctx.acceptExOffer = async (id) => {
+  const s = ctx.s, d = ctx.offers[id];
+  if (!d) return 'Oferta não encontrada';
+  const x = EXCL[d.item];
+  if (!x) return 'Item desconhecido';
+  if ((s.excl || {})[d.item]) return 'Você já tem esse item';
+  if (Date.now() - (d.created || 0) > OFFER_TTL) { delete ctx.offers[id]; Cloud.claimPix(id).catch(() => {}); return 'Essa oferta venceu'; }
+  if (s.cash < d.price) return `Falta dinheiro: você precisa de ${money(d.price)} em conta`;
+  try { await Cloud.withTimeout(Cloud.claimPix(id), 10000); } catch (e) { if (e && e.message === 'já resgatado') delete ctx.offers[id]; return 'Não foi possível aceitar agora (a oferta pode já ter sido usada)'; }
+  delete ctx.offers[id];
+  s.cash -= d.price;
+  s.excl = s.excl || {}; s.excl[d.item] = Date.now();
+  G.statusRefresh();
+  Cloud.sendPix(ctx.uid, s.name, d.from, d.price, `Venda: ${x.name}`.slice(0, 50), { kind: 'exsale', item: d.item }).catch(() => {});
+  afterAction(); pushCloud().catch(() => {});
+  return { x, price: d.price };
+};
+ctx.declineExOffer = async (id) => {
+  const d = ctx.offers[id];
+  delete ctx.offers[id];
+  if (!d) return;
+  Cloud.claimPix(id).catch(() => {});
+  Cloud.sendPix(ctx.uid, ctx.s.name, d.from, 0, 'Oferta recusada', { kind: 'exdecline', item: d.item }).catch(() => {});
+};
+function loseExcl(s, item) {
+  if (s.excl) delete s.excl[item];
+  if (s.look && s.look.hand === item) s.look.hand = null;
+  if (s.exOffer) delete s.exOffer[item];
+  G.statusRefresh();
 }
 async function claimOne(id) {
     if (claiming.has(id)) return;
@@ -406,6 +464,39 @@ async function claimOne(id) {
         UI.toast(`📣 OPA: <b>${esc(t.fromName)}</b> recomprou suas ações! +${money(t.amount)}`, 'gold');
         notify('📣', `<b>${esc(t.fromName)}</b> fez uma OPA e recomprou suas ações (${esc(t.desc || '')}): <b class="up">+${money(t.amount)}</b>.`);
         afterAction(); UI.render(); pushCloud().catch(() => {});
+        pendingPix.delete(id);
+        return;
+      }
+      if (t.kind === 'exsale') {
+        const x = EXCL[t.item];
+        if (!(ctx.s.excl || {})[t.item]) {
+          // não tem mais o item (vendeu para outro): devolve o dinheiro ao comprador
+          ctx.s.cash -= t.amount;
+          Cloud.sendPix(ctx.uid, ctx.s.name, t.from, t.amount, 'Devolução: item indisponível', { kind: 'exrefund', item: t.item }).catch(() => {});
+        } else {
+          loseExcl(ctx.s, t.item);
+          UI.toast(`🤝 <b>${esc(t.fromName)}</b> aceitou sua oferta! Você vendeu ${x ? x.icon + ' ' + esc(x.name) : 'o item'} por +${money(t.amount)}`, 'gold');
+          notify('🤝', `<b>${esc(t.fromName)}</b> comprou seu item exclusivo <b>${x ? esc(x.name) : ''}</b>: <b class="up">+${money(t.amount)}</b>`);
+          UI.confetti();
+        }
+        afterAction(); UI.render(); pushCloud().catch(() => {});
+        pendingPix.delete(id);
+        return;
+      }
+      if (t.kind === 'exrefund') {
+        loseExcl(ctx.s, t.item);
+        UI.toast(`↩️ O item já tinha sido vendido para outra pessoa. Seu dinheiro voltou: +${money(t.amount)}`, 'err');
+        notify('↩️', `Compra do item exclusivo cancelada (o vendedor não tinha mais o item). Dinheiro devolvido: <b class="up">+${money(t.amount)}</b>`);
+        afterAction(); UI.render(); pushCloud().catch(() => {});
+        pendingPix.delete(id);
+        return;
+      }
+      if (t.kind === 'exdecline') {
+        if (ctx.s.exOffer) delete ctx.s.exOffer[t.item];
+        const x = EXCL[t.item];
+        UI.toast(`🙅 <b>${esc(t.fromName)}</b> recusou sua oferta ${x ? 'do ' + esc(x.name) : ''}.`, 'err');
+        notify('🙅', `<b>${esc(t.fromName)}</b> recusou sua oferta${x ? ` do <b>${esc(x.name)}</b>` : ''}.`);
+        afterAction(); UI.render();
         pendingPix.delete(id);
         return;
       }

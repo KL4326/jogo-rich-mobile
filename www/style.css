@@ -1541,3 +1541,29 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .linesbox .grow b { font-size: 14px; } .linesbox .grow small { color: var(--ink2); font-size: 11.5px; }
 .linesbox .btn.gold { min-width: 0; padding: 6px 10px; }
 .btn:disabled { filter: grayscale(.75); opacity: .6; pointer-events: none; }
+
+/* ofertas de itens exclusivos */
+.myexbtns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
+.myexbtns .btn { min-width: 0; }
+.btn.exsent { display: flex; flex-direction: column; font-size: 12px; white-space: normal; max-width: 130px; line-height: 1.15; }
+.btn.exsent small { font-family: 'Fredoka'; font-weight: 600; font-size: 10.5px; color: var(--ink2); }
+.exofhead { display: flex; gap: 12px; align-items: center; margin: 6px 0; }
+.exofhead > div:last-child { display: flex; flex-direction: column; }
+.exfriends { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; margin: 8px 0; max-height: 230px; overflow-y: auto; }
+.exfr { border: 0; border-radius: 14px; background: var(--card2); padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; color: var(--ink); box-shadow: 0 3px 0 var(--edge); }
+.exfr b { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exfr.on { background: #fff3c4; box-shadow: inset 0 0 0 3px var(--gold), 0 3px 0 var(--gold-d); }
+.exfr:disabled { opacity: .45; }
+.exprice { display: flex; flex-direction: column; gap: 4px; font-weight: 700; margin-top: 6px; }
+.exprice input { font: inherit; font-size: 18px; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--edge); }
+.offermodal { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.offermodal .exclrib { align-self: stretch; border-radius: 12px; }
+.myexart.big { width: 120px; height: 120px; border-radius: 24px; margin: 8px 0; }
+.offerprice { font-family: var(--display); font-size: 30px; color: var(--green-d); }
+.offerscard { margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.offerrow { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, #fff8dc, #ffe9a6); border-radius: 18px; padding: 8px 12px; box-shadow: 0 5px 0 #e0a612, 0 0 18px #ffd23c66; animation: pulse 2s ease-in-out infinite; cursor: pointer; color: var(--ink); }
+.offerrow .myexart { width: 54px; height: 54px; border-radius: 12px; }
+.offerrow .grow { display: flex; flex-direction: column; }
+.offerrow em { font-style: normal; font-family: var(--display); color: var(--green-d); font-size: 18px; }
+.offerrow .more { font-size: 26px; color: var(--ink2); }
+.offermodal .exclrib { margin-right: 44px; }
