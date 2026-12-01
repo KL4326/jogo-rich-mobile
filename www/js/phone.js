@@ -136,8 +136,9 @@ function banco() {
     <div class="bkacts">${[['pix', '💸', 'Pix'], ['cartao', '💳', 'Cartão'], ['emprestimo', '🏛️', 'Empréstimo'], ['extrato', '📜', 'Extrato']].map(([k2, i, t]) => `<button data-pa="bk" data-k="${k2}"><span>${i}</span>${t}</button>`).join('')}</div>
     <div class="bkcard" data-pa="bk" data-k="cartao"><div class="bkcc">${bigCard(s.name, c, s.cardMax)}</div>
       <div class="bkrow"><span>Fatura atual</span><b>${money(G.ccCurrent(s))}</b></div><div class="bkrow"><span>Limite disponível</span><b>${money(G.ccAvail(s))}</b></div></div>
-    ${s.debt > 0.5 ? `<div class="bkwarn" data-pa="bk" data-k="emprestimo">🏛️ Você deve <b>${money(s.debt)}</b> ao banco · juros de ${(LOAN_RATE * 100).toFixed(2)}%/dia ›</div>` : ''}
-    <small class="bkfoot">O Banco Central é o banco oficial do jogo: é ele que libera os cartões. Em breve, bancos dos jogadores também. 😉</small>`;
+    ${s.debt > 0.5 ? `<div class="bkwarn" data-pa="bk" data-k="emprestimo">🏛️ Empréstimo: você deve <b>${money(s.debt)}</b> · juros de ${(LOAN_RATE * 100).toFixed(2)}%/dia ›</div>` : ''}
+    ${s.rot >= 0.5 ? `<div class="bkwarn" data-pa="bk" data-k="cartao">🔁 Rotativo do cartão: <b>${money(s.rot)}</b> (fatura que ficou sem pagar) ›</div>` : ''}
+    <small class="bkfoot">O Banco Central é o banco oficial do jogo: é ele que libera os cartões. Bancos de jogadores ficam na Loja de Apps. 😉</small>`;
 }
 function bankCard() {
   const s = C.s, c = G.card(s), cc = s.cc || { fatura: 0, parcels: [] };
@@ -150,16 +151,33 @@ function bankCard() {
       <div class="bkrow small"><span>Total no cartão (com parcelas futuras)</span><span>${money(G.ccOwed(s))}</span></div>
       <small class="muted">A fatura fecha a cada 30 min e é paga sozinha com seu saldo. Se faltar, vai para o rotativo (com juros).</small>
       <div class="bkbtns"><button class="pbtn" data-pa="bkfat" data-all="0" ${G.ccCurrent(s) > 0 ? '' : 'disabled'}>Pagar fatura</button><button class="pbtn ghost" data-pa="bkfat" data-all="1" ${G.ccOwed(s) > 0 ? '' : 'disabled'}>Quitar tudo</button></div></div>
+    ${rotBox(s)}
 `;
 }
+// histórico explicando de onde veio cada dívida
+const WHY = { rot: '🧾', forced: '⚠️', loan: '🏛️' };
+function whyList(s, kinds) {
+  const list = (s.debtLog || []).filter((x) => kinds.includes(x.kind)).slice(0, 6);
+  return list.length ? `<div class="whylist"><small class="muted">Por que você deve:</small>${list.map((x) => `<div class="whyrow"><span>${WHY[x.kind]}</span><div><b>${esc(x.why)}</b><small>${ago(x.t)} · entrou ${money(x.amount)} na dívida</small></div></div>`).join('')}</div>` : '';
+}
+function rotBox(s) {
+  if (!(s.rot >= 0.5)) return '';
+  return `<div class="bkbox rot"><div class="bkrow"><b>🔁 Rotativo (dívida do cartão)</b><b class="down">${money(s.rot)}</b></div>
+    <small class="muted">É o que ficou sem pagar quando a fatura fechou (ou uma despesa obrigatória sem saldo na conta). Cresce ${(LOAN_RATE * 100).toFixed(2)}% ao dia, cerca de ${money(s.rot * LOAN_RATE)} por dia agora, e ocupa o limite do seu cartão.</small>
+    ${whyList(s, ['rot', 'forced'])}
+    <label class="bkin" style="margin:0"><input id="rotamt" type="number" inputmode="numeric" min="1" placeholder="Valor"></label>
+    <div class="bkbtns"><button class="pbtn" data-pa="rotpay">Pagar</button><button class="pbtn ghost" data-pa="rotpay" data-all="1">Quitar ${money(Math.min(s.rot, s.cash))}</button></div></div>`;
+}
 function bankLoan() {
-  const s = C.s, c = G.card(s), avail = Math.max(0, c.limit - s.debt);
+  const s = C.s, c = G.card(s), avail = Math.max(0, c.limit - s.debt - (s.rot || 0));
   return `${bankTop('Empréstimo')}
     <div class="bkbox"><div class="bkrow"><span>Você deve</span><b class="${s.debt > 0 ? 'down' : ''}">${money(s.debt)}</b></div><div class="bkrow"><span>Juros</span><b>${(LOAN_RATE * 100).toFixed(2)}% ao dia</b></div><div class="bkrow"><span>Pode pegar até</span><b class="up">${money(avail)}</b></div></div>
     <label class="bkin"><span>Valor (R$)</span><input id="bkamt" type="number" inputmode="numeric" min="1" placeholder="0"></label>
     <div class="bkquick">${[0.1, 0.25, 0.5, 1].map((f) => `<button class="pchip" data-pa="bkfill" data-v="${Math.floor(avail * f)}">${f === 1 ? 'Máx' : f * 100 + '%'}</button>`).join('')}</div>
     <div class="bkbtns"><button class="pbtn" data-pa="bkloan" data-k="borrow">Pegar emprestado</button><button class="pbtn ghost" data-pa="bkloan" data-k="repay" ${s.debt > 0 ? '' : 'disabled'}>Pagar dívida</button></div>
     ${s.debt > 0 ? `<button class="pchip wide" data-pa="bkfill" data-v="${Math.ceil(Math.min(s.debt, s.cash))}">Preencher com a dívida toda</button>` : ''}
+    ${s.debt > 0.5 ? `<div class="bkbox">${whyList(s, ['loan']) || '<small class="muted">Dívida de empréstimos antigos (antes do histórico existir).</small>'}<small class="muted">Os juros de ${(LOAN_RATE * 100).toFixed(2)}% ao dia somam cerca de ${money(s.debt * LOAN_RATE)} por dia agora.</small></div>` : ''}
+    ${s.rot >= 0.5 ? `<div class="bkwarn" data-pa="bk" data-k="cartao">🔁 Você também tem <b>${money(s.rot)}</b> de rotativo do cartão. Veja em Cartão ›</div>` : ''}
     <small class="bkfoot">⚠️ Os juros correm sem parar. Use para crescer mais rápido, mas pague logo!</small>`;
 }
 function bankPix() {
@@ -619,6 +637,12 @@ async function act(a, d, b) {
   if (a === 'bkto') { st.pixTo = d.u; const v = ($('#bkamt') || {}).value, t = ($('#bkdesc') || {}).value; draw(); if ($('#bkamt')) $('#bkamt').value = v || ''; if ($('#bkdesc')) $('#bkdesc').value = t || ''; return; }
   if (a === 'bkfill') { const i = $('#bkamt'); if (i) i.value = d.v; return; }
   if (a === 'bkfat') { const r = G.payFaturaNow(s, d.all === '1'); if (typeof r === 'string') return toast('⚠️ ' + r, 'err'); A.sfx('cash'); toast(`🧾 Pago: ${money(r.paid)}`, 'ok', false); C.afterAction(); return draw(); }
+  if (a === 'rotpay') {
+    const v = d.all ? s.rot : parseFloat(($('#rotamt') || {}).value);
+    if (!(v > 0)) return toast('⚠️ Digite um valor', 'err');
+    const r = G.payRot(s, v); if (typeof r === 'string') return toast('⚠️ ' + r, 'err');
+    A.sfx('cash'); toast(`✅ Rotativo pago: ${money(r.paid)}`, 'ok', false); C.afterAction(); return draw();
+  }
   if (a === 'bkloan') {
     const v = parseFloat(($('#bkamt') || {}).value);
     if (!(v > 0)) return toast('⚠️ Digite um valor', 'err');

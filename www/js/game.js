@@ -279,7 +279,7 @@ export function incomeBreakdown(s, mk) {
   const moradia = homeOf(s) ? 0 : RENT_NO_HOME;
   const manut = allOwned(s).reduce((t, g) => t + g.cost * 0.0002, 0) * adj(s, 'manut');
   const comp = compIncome(s, mk); // lucro (ou prejuízo) das suas empresas, já sem a parte dos acionistas
-  const loan = s.debt * LOAN_RATE;
+  const loan = (s.debt + (s.rot || 0)) * LOAN_RATE;
   // 🦁 Impostos: IR progressivo sobre a renda do trabalho/negócios, IPVA/IPTU sobre bens e imóveis, fortuna acima de R$ 1 bi
   const ir = incomeTax(sal + biz + rent + Math.max(0, comp));
   // Impostos sobre patrimônio: por temporada (3 dias reais) e NUNCA mais que 25% da renda bruta (não levam ninguém à falência sozinhos)
@@ -309,7 +309,7 @@ export function netWorth(s, mk) {
   v += (s.companies || []).reduce((t, c) => t + c.invested * 0.6 * (1 - c.float), 0);
   v += exclOwned(s).reduce((t, x) => t + x.cost, 0); // exclusivos valem o preço cheio (são raros)
   v += (s.companies || []).reduce((t, c) => t + (c.bank ? c.bank.capital + bankLentTotal(c) : 0), 0); // banco: caixa + o que tem a receber
-  return v - s.debt - ccOwed(s) - pDebtTotal(s) - Object.values(s.extCards || {}).reduce((t, k) => t + (k.used || 0), 0);
+  return v - s.debt - (s.rot || 0) - ccOwed(s) - pDebtTotal(s) - Object.values(s.extCards || {}).reduce((t, k) => t + (k.used || 0), 0);
 }
 export const sellRate = (g) => (g.cat === 'veiculos' || g.cat === 'ceumar' ? 0.6 : g.cat === 'moradia' ? 0.9 : 0.75);
 
@@ -326,6 +326,7 @@ export function accrue(s, mk, dt, eff = 1) {
   s.cdb.forEach((x) => { x.amt += x.amt * cdi * fixedRate('cdb', x) * days; });
   s.tes.forEach((x) => { x.amt += x.amt * cdi * fixedRate('tes', x) * days; });
   s.debt += s.debt * LOAN_RATE * real;
+  if (s.rot) s.rot += s.rot * LOAN_RATE * real;
   const taxNow = ib.ir * days + (ib.tBens + ib.tFort) * real;
   const cashGain = (ib.sal + ib.biz + ib.rent + ib.divs + Math.max(0, ib.comp)) * days - (ib.moradia + ib.manut + Math.max(0, -ib.comp)) * real - taxNow;
   s.cash += cashGain;
@@ -353,7 +354,7 @@ export const FATURA_MS = 30 * DAY_MS; // a fatura fecha a cada 30 dias do jogo
 export const PARCELAS = [1, 3, 6, 12];
 function ensureCC(s) { if (!s.cc) s.cc = { fatura: 0, parcels: [], nextClose: Date.now() + FATURA_MS }; return s.cc; }
 export function ccOwed(s) { const c = s.cc; return c ? c.fatura + c.parcels.reduce((t, p) => t + p.amt * p.left, 0) : 0; }
-export function ccAvail(s) { return Math.max(0, card(s).limit - ccOwed(s) - s.debt); }
+export function ccAvail(s) { return Math.max(0, card(s).limit - ccOwed(s) - s.debt - (s.rot || 0)); }
 export function setPay(s, mode, parc) { s.payMode = mode; if (parc) s.parc = parc; }
 // ===== Cartões de bancos de jogadores =====
 // Limite disponível = limite − usado na fatura − dívida que já virou empréstimo naquele banco
@@ -428,7 +429,7 @@ export function ccTick(s) {
     const fromCash = Math.min(Math.max(0, s.cash), due);
     s.cash -= fromCash;
     const rest = due - fromCash;
-    if (rest > 0.01) { s.debt += rest; out.push({ late: rest, due }); } else out.push({ paid: due });
+    if (rest > 0.01) { s.rot = (s.rot || 0) + rest; debtLog(s, 'rot', rest, `Fatura de ${brl(due)} fechou e faltaram ${brl(rest)} na conta`); out.push({ late: rest, due }); } else out.push({ paid: due });
   }
   return out;
 }
@@ -632,8 +633,9 @@ export function borrow(s, amt) {
   const lim = card(s).limit;
   if (isBankrupt(s)) return 'Banco não empresta para quem está falido(a)';
   if (!(amt > 0)) return 'Valor inválido';
-  if (s.debt + amt > lim + 1e-6) return 'Acima do limite do seu cartão';
+  if (s.debt + (s.rot || 0) + amt > lim + 1e-6) return (s.rot || 0) >= 1 ? 'Acima do limite (o rotativo do cartão também ocupa o limite)' : 'Acima do limite do seu cartão';
   s.debt += amt; s.cash += amt;
+  debtLog(s, 'loan', amt, `Empréstimo que você pegou: ${brl(amt)}`);
   s.stats.loans++;
   return null;
 }
@@ -900,7 +902,7 @@ function applyFx(s, fx, stake = 0) {
   if (fx.chance) { const sub = Math.random() < fx.chance.p ? fx.chance.win : fx.chance.lose; const r = applyFx(s, sub, stake); return { ...out, ...r, msg: r.msg || out.msg, win: sub === fx.chance.win && !!sub.cashMult }; }
   if (fx.cash) { s.cash += fx.cash; out.gain = fx.cash; }
   if (fx.cashMult) { s.cash += stake * fx.cashMult; out.gain = stake * fx.cashMult; }
-  if (fx.pay) payForced(s, fx.pay);
+  if (fx.pay) payForced(s, fx.pay, 'Despesa de um imprevisto');
   if (fx.loseGood && s.goods[fx.loseGood]) delete s.goods[fx.loseGood];
   if (fx.buff) { s.buffs = (s.buffs || []).filter((x) => x.until > now); s.buffs.push({ id: fx.buff.id, mult: fx.buff.mult, until: now + fx.buff.mins * MIN }); }
   if (fx.pending) { s.pending = s.pending || []; s.pending.push({ amt: stake * fx.pending.mult, at: now + fx.pending.mins * MIN, p: fx.pending.p, label: fx.pending.label }); if (!out.msg) out.msg = `⏳ Resultado em ${fx.pending.mins} min…`; }
@@ -914,10 +916,23 @@ function applyFx(s, fx, stake = 0) {
   return out;
 }
 // Despesa obrigatória: se faltar dinheiro, o resto vai para a dívida do cartão
-function payForced(s, amt) {
+function payForced(s, amt, why = 'Despesa obrigatória') {
   const fromCash = Math.min(Math.max(0, s.cash), amt);
   s.cash -= fromCash;
-  if (amt > fromCash) s.debt += amt - fromCash;
+  if (amt > fromCash) { const rest = amt - fromCash; s.rot = (s.rot || 0) + rest; debtLog(s, 'forced', rest, `${why}: custou ${brl(amt)} e faltaram ${brl(rest)} na conta`); }
+}
+// Histórico de onde veio cada dívida (para o jogador entender)
+const brl = (n) => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
+export function debtLog(s, kind, amount, why) { s.debtLog = [{ t: Date.now(), kind, amount, why }, ...(s.debtLog || [])].slice(0, 20); }
+// Paga o rotativo do cartão
+export function payRot(s, amt) {
+  if (!(s.rot > 0)) return 'Nada a pagar';
+  if (amt >= s.rot * 0.995 || s.rot - amt < 1) amt = Math.max(amt, s.rot);
+  amt = Math.min(amt, s.rot, s.cash);
+  if (!(amt > 0)) return 'Dinheiro insuficiente';
+  s.rot -= amt; s.cash -= amt;
+  if (s.rot < 0.01) s.rot = 0;
+  return { paid: amt };
 }
 
 // Aceitar (yes=true) ou recusar o evento atual. Retorna mensagem/objeto
@@ -926,7 +941,7 @@ export function answerEvent(s, yes) {
   if (!e) return 'Nada para responder';
   if (!yes) { s.event = null; return applyFx(s, e.nofx); }
   if (e.cost) { const err = spend(s, e.cost); if (err) return err; }
-  if (e.pay) payForced(s, e.pay);
+  if (e.pay) payForced(s, e.pay, e.title);
   if (e.saved) s.stats.insSaved = (s.stats.insSaved || 0) + e.saved;
   s.event = null;
   s.stats.events = (s.stats.events || 0) + 1;
@@ -946,7 +961,7 @@ export function eventTick(s, mk) {
     s.event = null;
     if (e.forced) { const r = applyFx(s, e.fx); if (r.msg) out.push(r.msg); }
     else if (e.gain && !e.cost) { applyFx(s, e.fx); s.stats.events = (s.stats.events || 0) + 1; addXP(s, 10); out.push({ auto: `${e.icon} ${e.title}`, gain: e.gain }); }
-    else if (e.pay && !e.no) { payForced(s, e.pay); out.push(`💸 ${e.title}: pago automaticamente.`); }
+    else if (e.pay && !e.no) { payForced(s, e.pay, e.title); out.push(`💸 ${e.title}: pago automaticamente.`); }
     else if (e.nofx) { const r = applyFx(s, e.nofx); if (r.msg) out.push(r.msg); }
   }
   if (!s.event && now > (s.nextEvent || 0)) {
@@ -1333,7 +1348,7 @@ export function insTick(s, mk) {
   if (!s.ins || !s.insNext || Date.now() < s.insNext) return null;
   let total = 0, guard = 0;
   while (Date.now() >= s.insNext && guard++ < 50) { total += insMonthly(s, mk); s.insNext += FATURA_MS; }
-  if (total > 0) payForced(s, total);
+  if (total > 0) payForced(s, total, 'Mensalidade dos seguros');
   return total > 0 ? total : null;
 }
 function coverPays(fx, c) { // reduz despesas dentro dos efeitos (inclusive chances)
@@ -1836,7 +1851,7 @@ export function solvencyTick(s, mk) {
 }
 // O banco leiloa tudo com desconto até cobrir as dívidas
 export function declareBankruptcy(s, mk) {
-  const owed = s.debt + ccOwed(s);
+  const owed = s.debt + (s.rot || 0) + ccOwed(s);
   // a poupança é a reserva de emergência: metade dela fica protegida do leilão
   const keepPoup = s.poup * 0.5;
   let raised = Math.max(0, s.cash) + (s.poup - keepPoup) + s.cdb.reduce((t, x) => t + x.amt, 0) + s.tes.reduce((t, x) => t + x.amt, 0);
@@ -1858,7 +1873,7 @@ export function declareBankruptcy(s, mk) {
   if (!Object.keys(s.biz).length && s.corp) { sold.push(`holding ${s.corp.name}`); delete s.corp; }
   const left = raised - owed;
   s.cash += Math.max(0, left);
-  s.debt = 0; delete s.cc;
+  s.debt = 0; s.rot = 0; delete s.cc;
   s.insolvent = null;
   s.bankrupt = { at: Date.now(), until: Date.now() + BANKRUPT.falidoDays * DAY_MS, owed, raised };
   s.stats.bankrupt = (s.stats.bankrupt || 0) + 1;

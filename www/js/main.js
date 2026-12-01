@@ -941,7 +941,7 @@ function tick() {
   if (insPaid) { notify('🛡️', `Mensalidade dos seguros: <b>${money(insPaid)}</b>`); afterAction(); }
   for (const r of G.ccTick(s)) {
     if (r.paid) { notify('💳', `Fatura do cartão de <b>${money(r.paid)}</b> paga automaticamente.`); UI.toast(`💳 Fatura de ${money(r.paid)} paga!`, 'ok'); }
-    else { notify('⚠️', `Faltou dinheiro para a fatura do cartão: <b class="down">${money(r.late)}</b> foi para o rotativo (com juros). Pague no app 🏦 Banco do celular.`); UI.toast('⚠️ Fatura sem saldo: parte foi para o rotativo!', 'err'); }
+    else { notify('⚠️', `Faltou dinheiro para a fatura do cartão: <b class="down">${money(r.late)}</b> foi para o rotativo (com juros). Veja o motivo em 🏦 Banco → Cartão. Pague no app 🏦 Banco do celular.`); UI.toast('⚠️ Fatura sem saldo: parte foi para o rotativo!', 'err'); }
     afterAction(); UI.softRender();
   }
   for (const ev of G.eventTick(s, mk)) {

@@ -1556,7 +1556,7 @@ function exclusiveCards(full = false) {
 function riskCard() {
   const s = C.s;
   if (G.isBankrupt(s)) return `<div class="riskcard falido"><b>💀 Falido(a)</b><p>Renda −30% e cartão bloqueado por mais <b data-live="falido"></b>. Pague com dinheiro e reconstrua com cuidado!</p></div>`;
-  if (s.insolvent) return `<div class="riskcard"><b>🚨 Risco de falência!</b><p>Suas dívidas (<b>${money(s.debt + G.ccOwed(s))}</b>) passaram do valor de tudo que você tem. Se não melhorar em <b data-live="insolv"></b>, o banco leiloa seus bens pela metade do preço.</p><small>💡 Venda bens, demita funcionários de empresas no prejuízo ou pague dívidas em o app 🏦 Banco do celular.</small></div>`;
+  if (s.insolvent) return `<div class="riskcard"><b>🚨 Risco de falência!</b><p>Suas dívidas (<b>${money(s.debt + (s.rot || 0) + G.ccOwed(s))}</b>) passaram do valor de tudo que você tem. Se não melhorar em <b data-live="insolv"></b>, o banco leiloa seus bens pela metade do preço.</p><small>💡 Venda bens, demita funcionários de empresas no prejuízo ou pague dívidas em o app 🏦 Banco do celular.</small></div>`;
   return '';
 }
 function invitesCard() {

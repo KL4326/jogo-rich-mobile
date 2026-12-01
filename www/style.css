@@ -1836,3 +1836,7 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 /* carro mais atrás (atrás dos personagens), maior */
 .hscar { left: 22%; right: auto; bottom: 14%; font-size: min(19cqh, 36cqw); z-index: 1; transform: none; filter: drop-shadow(0 8px 6px #0004); }
 .hscar { left: 1%; bottom: 13%; font-size: min(18cqh, 34cqw); }
+.bkbox.rot { box-shadow: inset 0 0 0 2px #ffd0d8, 0 3px 10px #0f2a5c1a; }
+.whylist { display: flex; flex-direction: column; gap: 6px; background: #f8f9fd; border-radius: 12px; padding: 8px; }
+.whyrow { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; }
+.whyrow > div { display: flex; flex-direction: column; } .whyrow small { color: var(--ink2); font-size: 11px; }
