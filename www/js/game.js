@@ -6,7 +6,7 @@ import {
   CARDS, LEVEL_BONUS, TRADE_FEE, LOAN_RATE, RENT_NO_HOME, ASSETS, CRYPTOS, UNLOCKS, SECTORS,
   SEGMENTS, SEGMENT, STAFF, PRODUCT_TIERS, BRANCH, LINES, BUILDERS, SEG_COURSES, EXCLUSIVES, EXCL,
   OWN_TIERS, TRIPS, REST_BONUS, REST_HOURS, LOVE_STAGES, DATES, GIFTS, REPEAT_PENALTY, RING_COST, WEDDINGS, NAMES_F, NAMES_M,
-  CARE, SICKNESS, VIT,
+  CARE, SICKNESS, VIT, APP_KINDS,
 } from './data.js';
 
 const SAVE_KEY = 'magnata_save_v1';
@@ -100,7 +100,7 @@ export function homeOf(s) {
   const owned = GOODS.moradia.filter((g) => s.goods[g.id]).concat(pgoods(s).filter((g) => g.cat === 'moradia')).sort((a, b) => a.cost - b.cost);
   return owned.length ? owned[owned.length - 1] : null;
 }
-export const styleOf = (s) => Object.keys(s.wardrobe || {}).reduce((t, id) => t + (CLOTH[id] ? CLOTH[id].style : 0), 0) + Object.keys(s.legends || {}).length * 300;
+export const styleOf = (s) => Object.keys(s.wardrobe || {}).reduce((t, id) => t + (CLOTH[id] ? CLOTH[id].style : 0), 0) + Object.keys(s.legends || {}).length * 300 + (s.appStyle || 0);
 export const tripPrestige = (s) => Object.keys(s.trips || {}).reduce((t, id) => { const tr = TRIPS.find((x) => x.id === id); return t + (tr ? Math.max(1, Math.round(Math.log10(tr.cost) ** 2 - 10)) : 0); }, 0);
 export const hasPhone = (s) => !!(s.goods.celular || s.goods.celular0);
 // ===== Status social (vem do prestígio) =====
@@ -179,6 +179,31 @@ export function buyCare(s, mk, id) {
   if (it.cure && v.sick && (it.cure === '*' || it.cure === v.sick)) { cured = SICKNESS[v.sick]; v.sick = null; }
   s.stats.care = (s.stats.care || 0) + 1;
   return { it, cured };
+}
+// ===== Loja de Apps =====
+export const appKind = (seg, kind) => (APP_KINDS[seg] || []).find((k) => k.id === kind);
+export const appSize = (seg, kind, size) => { const k = appKind(seg, kind); return k ? k.sizes[size] : null; };
+export function appEffectText(sz) {
+  if (!sz) return '';
+  return [sz.food ? `🍔 +${sz.food}` : '', sz.water ? `💧 +${sz.water}` : '', sz.hp ? `❤️ +${sz.hp}` : '', sz.cure ? (sz.cure === '*' ? '🩺 cura qualquer doença' : `cura ${SICKNESS[sz.cure].name}`) : '', sz.style ? `✨ +${sz.style} de estilo` : '', sz.buff ? `⚡ +${Math.round(sz.buff * 100)}% nos negócios por ${sz.mins} min` : ''].filter(Boolean).join(' · ');
+}
+// Comprar um produto de app: paga o preço do dono e recebe o efeito. Retorna o lucro do dono (preço − custo).
+export function buyAppItem(s, app, prod) {
+  const sz = appSize(app.seg, prod.kind, prod.size); if (!sz) return 'Produto indisponível';
+  const price = Math.max(sz.cost, Math.round(prod.price || 0));
+  if (s.cash < price) return 'Dinheiro insuficiente';
+  s.cash -= price;
+  const v = vit(s);
+  if (sz.food) v.food = Math.min(100, v.food + sz.food);
+  if (sz.water) v.water = Math.min(100, v.water + sz.water);
+  if (sz.hp) v.hp = Math.min(100, v.hp + sz.hp);
+  let cured = null;
+  if (sz.cure && v.sick && (sz.cure === '*' || sz.cure === v.sick)) { cured = SICKNESS[v.sick]; v.sick = null; }
+  if (sz.style) s.appStyle = (s.appStyle || 0) + sz.style;
+  if (sz.buff) { const now = Date.now(); s.buffs = (s.buffs || []).filter((x) => x.until > now); s.buffs.push({ id: '*', mult: 1 + sz.buff, until: now + sz.mins * 60_000 }); }
+  s.stats.appBuys = (s.stats.appBuys || 0) + 1;
+  if (sz.food || sz.water || sz.hp || sz.cure) s.stats.care = (s.stats.care || 0) + 1;
+  return { price, profit: price - sz.cost, cured };
 }
 // Morreu: renasce à força (perde tudo como no renascimento, mantém o legado e ganha o troféu RIP)
 export function die(s, mk) {
@@ -565,6 +590,7 @@ const sectorsHeld = (s) => new Set(ASSETS.filter((a) => s.port[a.sym] && s.port[
 // Condição que precisa durar um tempo (evita depositar/sacar ou emprestar/quitar no mesmo minuto)
 function heldFor(s, key, ok, mins) { s.held = s.held || {}; if (!ok) { s.held[key] = 0; return false; } s.held[key] = s.held[key] || Date.now(); return Date.now() - s.held[key] >= mins * 60_000; }
 export const ACHIEVEMENTS = [
+  { id: 'appbuyer', icon: '🛍️', name: 'Cliente fiel', desc: 'Compre 10 produtos em apps de outros jogadores', test: (s) => (s.stats.appBuys || 0) >= 10 },
   { id: 'rip', icon: '🪦', name: 'R.I.P.', desc: 'Morreu e renasceu (cuide melhor da saúde!)', test: (s) => (s.deaths || 0) >= 1 },
   { id: 'saudavel', icon: '🥗', name: 'Vida saudável', desc: 'Compre 50 itens no Mercado ou na Farmácia', test: (s) => (s.stats.care || 0) >= 50 },
   { id: 'estudo1', icon: '📘', name: 'De volta aos estudos', desc: 'Conclua seu primeiro curso', test: (s) => s.edu.length >= 1 },

@@ -5,7 +5,7 @@ import * as Cloud from './cloud.js';
 import * as G from './game.js';
 import * as A from './audio.js';
 import { avatarSVG } from './avatar.js';
-import { TRIPS, GOODS, LOAN_RATE, UNLOCKS } from './data.js';
+import { TRIPS, GOODS, LOAN_RATE, UNLOCKS, APP_KINDS, APP_COLORS, APP_SEGS, APP_MAX_PRODUCTS, SEGMENT } from './data.js';
 import { toast, esc, ago, money, bigCard } from './ui.js';
 
 const MAX_PHOTOS = 30, MAX_POSTS = 30;
@@ -97,10 +97,10 @@ function go(a, d = {}) {
 function draw() {
   if (!el) return;
   $('.pclock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  const v = { home, camera, galeria, papo, chat, vitrine, post, pview, banco, loja }[app] || home;
+  const v = { home, camera, galeria, papo, chat, vitrine, post, pview, banco, loja, appv, appedit, panel, newprod }[app] || home;
   const scr = $('.pscreen');
   scr.className = 'pscreen app-' + app;
-  $('.pframe').classList.toggle('lt', !['home', 'camera', 'banco'].includes(app));
+  $('.pframe').classList.toggle('lt', !['home', 'camera', 'banco', 'appv'].includes(app));
   scr.innerHTML = v();
   if (app === 'chat') { const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight; }
   if (app === 'pview' && st.pvBottom) { st.pvBottom = false; scr.scrollTop = scr.scrollHeight; }
@@ -116,7 +116,7 @@ function home() {
   const ico = ([a, i, t, c, b]) => `<button class="papp" data-pa="go" data-a="${a}"><span class="pico ${c}">${i}${b ? `<i>${b}</i>` : ''}</span>${t}</button>`;
   return `<div class="pwall"><div class="pbig">${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><small>${cap(d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</small>
     <div class="pwidget" data-pa="go" data-a="banco"><span>🏦</span><div><small>Saldo · Banco Central</small><b>${money(C.s.cash)}</b></div></div>
-    <div class="pgrid">${apps.map(ico).join('')}</div>
+    <div class="pgrid">${apps.map(ico).join('')}${installed().map((a) => `<button class="papp" data-pa="openapp" data-id="${a.id}"><span class="pico uapp" style="background:${a.color || '#8f6bff'}">${a.icon || '📱'}</span>${esc((a.name || '').slice(0, 12))}</button>`).join('')}</div>
     <div class="papps dock">${[apps[2], apps[3], apps[4], apps[0]].map(ico).join('')}</div></div>`;
 }
 
@@ -177,9 +177,77 @@ function bankStatement() {
   return `${bankTop('Extrato')}
     ${log.length ? `<div class="bkbox">${log.map((x) => `<div class="bkst"><span>${x.dir === 'in' ? '⬇️' : '⬆️'}</span><div><b>Pix ${x.dir === 'in' ? 'de' : 'para'} ${esc(x.name)}</b><small>${ago(x.t)}${x.desc ? ` · “${esc(x.desc)}”` : ''}</small></div><b class="${x.dir === 'in' ? 'up' : 'down'}">${x.dir === 'in' ? '+' : '-'}${money(x.amount)}</b></div>`).join('')}</div>` : '<div class="pempty">📜<p>Nenhuma movimentação de Pix ainda.</p></div>'}`;
 }
+const APP_ICONS = { alimentos: ['🍔', '🍕', '🥗', '☕', '🍣', '🍩'], moda: ['👗', '👠', '🧥', '🕶️', '👜', '🧢'], tech: ['📱', '💻', '🎧', '🎮', '⌚', '🛰️'], farma: ['💊', '🩺', '🌿', '➕', '🧪', '💉'] };
+const appsList = () => Object.values(C.apps || {}).filter((a) => a && a.name);
+const installed = () => { const mine = C.uid ? appsList().filter((a) => a.owner === C.uid) : []; const ins = (C.s.myApps || []).map((id) => (C.apps || {})[id]).filter(Boolean); return [...new Map([...mine, ...ins].map((a) => [a.id, a])).values()]; };
+const appTile = (a, big) => `<span class="atile ${big ? 'big' : ''}" style="background:${a.color || '#8f6bff'}">${a.icon || '📱'}</span>`;
+function loadApps(then) { if (!online() || !C.refreshApps) return; C.refreshApps().then(() => { if (C.appsVer !== st.appsVer) { st.appsVer = C.appsVer; if (el && then()) draw(); } }); }
+function readDraft() { if (!st.draft) return; const n = $('#apname'), dd = $('#apdesc'); if (n) st.draft.name = n.value; if (dd) st.draft.desc = dd.value; }
+function readNp() { if (!st.np) return; const n = $('#npname'), dd = $('#npdesc'), p = $('#npprice'); if (n) st.np.name = n.value; if (dd) st.np.desc = dd.value; if (p) st.np.price = parseFloat(p.value) || 0; }
 function loja() {
-  return `${bar('Loja de Apps')}<div class="pempty">🛍️<p><b>Em breve!</b><br>Aqui vão aparecer os apps das empresas dos jogadores: restaurantes, lojas de roupa, tecnologia, farmácias e bancos.</p></div>`;
+  if (!online()) return needNet('Loja de Apps');
+  loadApps(() => app === 'loja');
+  const list = appsList().sort((x, y) => (y.products || []).length - (x.products || []).length);
+  const myComps = C.myAppComps ? C.myAppComps() : [];
+  const own = myComps.map((c) => { const a = (C.apps || {})[C.appIdOf(c)]; return `<div class="lrow2">${a ? appTile(a) : `<span class="atile" style="background:#ddd">${SEGMENT[c.seg].icon}</span>`}<div class="grow"><b>${esc(a ? a.name : c.name)}</b><small>${a ? `${(a.products || []).length} produto(s) · ${esc(SEGMENT[c.seg].name)}` : `${esc(SEGMENT[c.seg].name)} · ainda sem app`}</small></div>${a ? `<button class="pchip" data-pa="panel" data-c="${c.id}">⚙️ Painel</button>` : `<button class="pbtn sm" data-pa="appedit" data-c="${c.id}">＋ Criar app</button>`}</div>`; }).join('');
+  const ins = new Set(C.s.myApps || []);
+  return `${bar('Loja de Apps')}
+    ${myComps.length ? `<div class="lsec"><b>🏢 Suas empresas</b>${own}</div>` : ''}
+    <div class="lsec"><b>📲 Apps dos jogadores</b>${list.length ? list.map((a) => `<div class="lrow2" data-pa="openapp" data-id="${a.id}">${appTile(a)}<div class="grow"><b>${esc(a.name)}</b><small>de ${a.owner === C.uid ? 'você' : esc(a.ownerName || '?')} · ${(a.products || []).length} produto(s)</small><small class="muted">${esc((a.desc || '').slice(0, 60))}</small></div>${a.owner === C.uid ? '<span class="pchip">seu</span>' : ins.has(a.id) ? '<span class="pchip">✓ instalado</span>' : `<button class="pchip get" data-pa="install" data-id="${a.id}">Obter</button>`}</div>`).join('') : '<div class="pempty small">📲<p>Nenhum app ainda. Empresas de Alimentos, Moda, Tecnologia e Farmacêutica podem criar o seu!</p></div>'}</div>
+    ${!myComps.length ? '<small class="bkfoot">💡 Tem uma empresa de Alimentos, Moda, Tecnologia ou Farmacêutica? Ela pode ter um app aqui e vender para todos os jogadores.</small>' : ''}`;
 }
+// vitrine de um app
+function appv() {
+  const a = (C.apps || {})[st.appId];
+  if (!a) return `${bar('App', 'loja')}<div class="pempty">📲<p>App não encontrado (pode ter sido removido).</p></div>`;
+  const mine = a.owner === C.uid;
+  const prods = a.products || [];
+  return `<div class="apphead" style="background:${a.color || '#8f6bff'}"><button data-pa="go" data-a="home">‹</button>${appTile(a, true)}<div><b>${esc(a.name)}</b><small>de ${mine ? 'você' : esc(a.ownerName || '?')}</small></div>${mine ? `<button class="pchip" data-pa="panel" data-c="${a.comp}">⚙️</button>` : ''}</div>
+    ${a.desc ? `<p class="appdesc">${esc(a.desc)}</p>` : ''}
+    <div class="aprods">${prods.length ? prods.map((p) => { const sz = G.appSize(a.seg, p.kind, p.size); return `<div class="aprod"><span class="aico">${p.icon}</span><div class="grow"><b>${esc(p.name)}</b>${p.desc ? `<small>${esc(p.desc)}</small>` : ''}<small class="aeff">${G.appEffectText(sz)}</small></div><button class="pbtn sm" data-pa="buyapp" data-id="${a.id}" data-p="${p.id}">${money(Math.max(sz ? sz.cost : 0, p.price))}</button></div>`; }).join('') : `<div class="pempty small">📦<p>${mine ? 'Seu app ainda não tem produtos. Toque em ⚙️ para cadastrar!' : 'Esse app ainda não tem produtos.'}</p></div>`}</div>
+    <small class="bkfoot">💳 Pago com o saldo do Banco Central (${money(C.s.cash)}).</small>`;
+}
+// criar / editar app (dono)
+function appedit() {
+  const c = (C.s.companies || []).find((x) => x.id === st.comp); if (!c) return `${bar('App', 'loja')}<div class="pempty">🏢<p>Empresa não encontrada.</p></div>`;
+  const a = (C.apps || {})[C.appIdOf(c)] || {};
+  const d = st.draft || (st.draft = { name: a.name || c.name, desc: a.desc || '', icon: a.icon || APP_ICONS[c.seg][0], color: a.color || APP_COLORS[5] });
+  return `${bar(a.name ? 'Editar app' : 'Criar app', a.name ? 'panel' : 'loja')}
+    <div class="apreview">${appTile(d, true)}<b>${esc(d.name || 'Seu app')}</b></div>
+    <label class="bkin"><span>Nome do app</span><input id="apname" maxlength="20" value="${esc(d.name)}"></label>
+    <label class="bkin"><span>Descrição (o que você vende)</span><input id="apdesc" maxlength="80" value="${esc(d.desc)}" placeholder="ex.: Os melhores lanches da cidade!"></label>
+    <div class="bkin"><span>Ícone</span><div class="apick">${APP_ICONS[c.seg].map((i) => `<button class="${d.icon === i ? 'on' : ''}" data-pa="draft" data-k="icon" data-v="${i}">${i}</button>`).join('')}</div></div>
+    <div class="bkin"><span>Cor</span><div class="apick">${APP_COLORS.map((co) => `<button class="col ${d.color === co ? 'on' : ''}" style="background:${co}" data-pa="draft" data-k="color" data-v="${co}"></button>`).join('')}</div></div>
+    <button class="pbtn wide" data-pa="appsave" data-c="${c.id}">${a.name ? '💾 Salvar' : '🚀 Publicar na Loja'}</button>
+    ${a.name ? `<button class="pchip wide danger" data-pa="appdel" data-c="${c.id}">🗑️ Tirar o app da Loja</button>` : '<small class="bkfoot">Depois de publicar, cadastre os produtos no Painel. Todos os jogadores vão ver seu app na Loja.</small>'}`;
+}
+// painel do dono: produtos e preços
+function panel() {
+  const c = (C.s.companies || []).find((x) => x.id === st.comp); if (!c) return `${bar('Painel', 'loja')}<div class="pempty">🏢<p>Empresa não encontrada.</p></div>`;
+  const a = (C.apps || {})[C.appIdOf(c)]; if (!a) { st.draft = null; return appedit(); }
+  const prods = a.products || [];
+  return `${bar('Painel do app', 'loja', `<button class="pchip" data-pa="appedit" data-c="${c.id}">✏️</button>`)}
+    <div class="apreview row">${appTile(a, true)}<div><b>${esc(a.name)}</b><small>${prods.length}/${APP_MAX_PRODUCTS} produtos · ${C.s.stats.appSales || 0} venda(s)</small></div></div>
+    <div class="lsec"><b>📦 Produtos</b>${prods.length ? prods.map((p) => { const sz = G.appSize(a.seg, p.kind, p.size); return `<div class="pprod"><span class="aico">${p.icon}</span><div class="grow"><b>${esc(p.name)}</b><small>${G.appEffectText(sz)}</small><small class="muted">Custo ${money(sz ? sz.cost : 0)} · lucro por venda <b class="up">${money(Math.max(0, p.price - (sz ? sz.cost : 0)))}</b></small></div><div class="ppbox"><input type="number" inputmode="numeric" min="${sz ? sz.cost : 1}" value="${p.price}" id="pp_${p.id}"><button class="pchip" data-pa="setpp" data-c="${c.id}" data-p="${p.id}">💲</button><button class="pchip danger" data-pa="rmpp" data-c="${c.id}" data-p="${p.id}">🗑️</button></div></div>`; }).join('') : '<div class="pempty small">📦<p>Nenhum produto ainda.</p></div>'}</div>
+    ${prods.length < APP_MAX_PRODUCTS ? `<button class="pbtn wide" data-pa="newprod" data-c="${c.id}">＋ Novo produto</button>` : ''}
+    <small class="bkfoot">Você define o preço (nunca abaixo do custo de produção). A cada venda o lucro cai na sua conta pelo Pix.</small>`;
+}
+function newprod() {
+  const c = (C.s.companies || []).find((x) => x.id === st.comp); if (!c) return panel();
+  const kinds = APP_KINDS[c.seg];
+  const d = st.np || (st.np = { kind: kinds[0].id, size: 0, icon: kinds[0].icons[0], name: '', desc: '' });
+  const k = kinds.find((x) => x.id === d.kind) || kinds[0];
+  const sz = k.sizes[d.size] || k.sizes[0];
+  return `${bar('Novo produto', 'panel')}
+    ${kinds.length > 1 ? `<div class="bkin"><span>Tipo</span><div class="apick wide">${kinds.map((x) => `<button class="${x.id === d.kind ? 'on' : ''}" data-pa="np" data-k="kind" data-v="${x.id}">${x.icons[0]} ${x.name}</button>`).join('')}</div></div>` : ''}
+    <div class="bkin"><span>Versão (define o efeito e o custo)</span><div class="apick col">${k.sizes.map((x, i) => `<button class="${i === +d.size ? 'on' : ''}" data-pa="np" data-k="size" data-v="${i}"><b>${x.n}</b><small>${G.appEffectText(x)} · custo ${money(x.cost)}</small></button>`).join('')}</div></div>
+    <div class="bkin"><span>Imagem</span><div class="apick">${k.icons.map((i) => `<button class="${d.icon === i ? 'on' : ''}" data-pa="np" data-k="icon" data-v="${i}">${i}</button>`).join('')}</div></div>
+    <label class="bkin"><span>Nome do produto</span><input id="npname" maxlength="24" value="${esc(d.name)}" placeholder="ex.: X-Tudo da Casa"></label>
+    <label class="bkin"><span>Descrição (opcional)</span><input id="npdesc" maxlength="60" value="${esc(d.desc)}" placeholder="ex.: Pão, 2 carnes e muito queijo"></label>
+    <label class="bkin"><span>Preço de venda (mínimo ${money(sz.cost)})</span><input id="npprice" type="number" inputmode="numeric" min="${sz.cost}" value="${d.price || sz.cost * 2}"></label>
+    <button class="pbtn wide" data-pa="npsave" data-c="${c.id}">✅ Cadastrar produto</button>`;
+}
+
 
 // ---------- fotos ----------
 function places() {
@@ -380,6 +448,55 @@ let lastTap = 0;
 async function act(a, d, b) {
   const s = C.s;
   if (a === 'close') return close();
+  if (a === 'openapp') { st.appId = d.id; return go('appv'); }
+  if (a === 'install') { s.myApps = [...new Set([...(s.myApps || []), d.id])]; G.save(s); toast('📲 App instalado! Ele aparece na tela inicial do celular.', 'ok', false); return draw(); }
+  if (a === 'appedit') { st.comp = d.c; st.draft = null; return go('appedit'); }
+  if (a === 'panel') { st.comp = d.c; return go('panel'); }
+  if (a === 'draft') { readDraft(); st.draft[d.k] = d.v; return draw(); }
+  if (a === 'appsave' || a === 'appdel') {
+    const c = (s.companies || []).find((x) => x.id === d.c); if (!c) return;
+    if (a === 'appdel') { if (!confirm('Tirar o app da Loja? Os produtos cadastrados serão apagados.')) return; const e = await C.deleteApp(c); if (e) return toast('⚠️ ' + e, 'err'); toast('🗑️ App removido da Loja', 'ok'); return go('loja'); }
+    readDraft();
+    const dr = st.draft;
+    if ((dr.name || '').trim().length < 3) return toast('⚠️ O nome do app precisa de pelo menos 3 letras', 'err');
+    b.disabled = true;
+    const e = await C.saveApp(c, { name: dr.name.trim().slice(0, 20), desc: (dr.desc || '').trim().slice(0, 80), icon: dr.icon, color: dr.color });
+    b.disabled = false;
+    if (e) return toast('⚠️ ' + e, 'err');
+    toast('🚀 App publicado na Loja!', 'gold'); st.draft = null; return go('panel');
+  }
+  if (a === 'newprod') { st.comp = d.c; st.np = null; return go('newprod'); }
+  if (a === 'np') { readNp(); if (d.k === 'kind') { const k = APP_KINDS[(s.companies.find((x) => x.id === st.comp) || {}).seg].find((x) => x.id === d.v); st.np = { ...st.np, kind: d.v, size: 0, icon: k.icons[0], price: 0 }; } else { st.np[d.k] = d.k === 'size' ? +d.v : d.v; if (d.k === 'size') st.np.price = 0; } return draw(); }
+  if (a === 'npsave') {
+    readNp();
+    const c = (s.companies || []).find((x) => x.id === d.c); const ap = c && (C.apps || {})[C.appIdOf(c)]; if (!ap) return;
+    const np = st.np, sz = G.appSize(c.seg, np.kind, np.size);
+    if ((np.name || '').trim().length < 2) return toast('⚠️ Dê um nome ao produto', 'err');
+    const price = Math.round(np.price || 0);
+    if (!(price >= sz.cost)) return toast(`⚠️ O preço mínimo é ${money(sz.cost)} (custo de produção)`, 'err');
+    const prods = [...(ap.products || []), { id: Math.random().toString(36).slice(2, 8), kind: np.kind, size: +np.size, icon: np.icon, name: np.name.trim().slice(0, 24), desc: (np.desc || '').trim().slice(0, 60), price }];
+    b.disabled = true;
+    const e = await C.saveApp(c, { products: prods });
+    b.disabled = false;
+    if (e) return toast('⚠️ ' + e, 'err');
+    toast('📦 Produto cadastrado!', 'ok'); st.np = null; return go('panel');
+  }
+  if (a === 'setpp' || a === 'rmpp') {
+    const c = (s.companies || []).find((x) => x.id === d.c); const ap = c && (C.apps || {})[C.appIdOf(c)]; if (!ap) return;
+    let prods = [...(ap.products || [])];
+    if (a === 'rmpp') { if (!confirm('Tirar este produto do app?')) return; prods = prods.filter((p) => p.id !== d.p); }
+    else { const p = prods.find((x) => x.id === d.p); const sz = G.appSize(c.seg, p.kind, p.size); const v = Math.round(parseFloat(($(`#pp_${d.p}`) || {}).value)); if (!(v >= sz.cost)) return toast(`⚠️ O preço mínimo é ${money(sz.cost)}`, 'err'); prods = prods.map((x) => (x.id === d.p ? { ...x, price: v } : x)); }
+    const e = await C.saveApp(c, { products: prods });
+    if (e) return toast('⚠️ ' + e, 'err');
+    toast(a === 'rmpp' ? '🗑️ Produto removido' : '💲 Preço atualizado', 'ok'); return draw();
+  }
+  if (a === 'buyapp') {
+    const r = C.buyApp(d.id, d.p);
+    if (typeof r === 'string') return toast('⚠️ ' + r, 'err');
+    A.sfx('cash'); toast(`✅ Comprado por ${money(r.price)}!${r.cured ? ` ${r.cured.icon} ${r.cured.name} curada!` : ''}`, 'ok', false);
+    if (C.onCare) C.onCare();
+    return draw();
+  }
   if (a === 'bk') { st.bk = d.k; return go('banco', { k: d.k }); }
   if (a === 'bkto') { st.pixTo = d.u; const v = ($('#bkamt') || {}).value, t = ($('#bkdesc') || {}).value; draw(); if ($('#bkamt')) $('#bkamt').value = v || ''; if ($('#bkdesc')) $('#bkdesc').value = t || ''; return; }
   if (a === 'bkfill') { const i = $('#bkamt'); if (i) i.value = d.v; return; }

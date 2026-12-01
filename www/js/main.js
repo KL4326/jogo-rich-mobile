@@ -5,7 +5,7 @@ import * as UI from './ui.js';
 import { money } from './ui.js';
 import * as Cloud from './cloud.js';
 import * as A from './audio.js';
-import { JOBS, GOODS, SEGMENT, EXCL } from './data.js';
+import { JOBS, GOODS, SEGMENT, EXCL, APP_SEGS, APP_MAX_PRODUCTS } from './data.js';
 
 const mk = new Market();
 const ctx = { s: null, mk, afterAction, friends: {}, companies: {}, cloud: Cloud.enabled, uid: null, addFriend, removeFriend, logout, answerEvent, sendPix };
@@ -385,6 +385,37 @@ function watchPix() {
   if (!ctx.uid) return;
   Cloud.watchIncoming(ctx.uid, (id, d) => (d && d.kind === 'exoffer' ? offerArrived(id, d) : claimOne(id)));
 }
+// ===== Loja de Apps =====
+ctx.apps = {}; let appsAt = 0, appsLoading = null;
+// lê a lista de apps no máximo a cada 3 min (economiza o banco de dados); force = depois de salvar o próprio app
+ctx.refreshApps = async (force = false) => {
+  if (!ctx.uid || !Cloud.getApps) return ctx.apps;
+  if (!force && Date.now() - appsAt < 180_000) return ctx.apps;
+  if (appsLoading) return appsLoading;
+  appsLoading = Cloud.getApps().then((list) => { ctx.apps = Object.fromEntries(list.map((a) => [a.id, a])); appsAt = Date.now(); ctx.appsVer = (ctx.appsVer || 0) + 1; return ctx.apps; }).catch(() => ctx.apps).finally(() => { appsLoading = null; });
+  return appsLoading;
+};
+ctx.myAppComps = () => (ctx.s.companies || []).filter((c) => APP_SEGS.includes(c.seg));
+ctx.appIdOf = (c) => compDocId(c);
+ctx.saveApp = async (c, data) => {
+  if (!ctx.uid) return 'Precisa estar online';
+  const id = compDocId(c);
+  const doc = { ...(ctx.apps[id] || {}), ...data, owner: ctx.uid, ownerName: ctx.s.name, comp: c.id, seg: c.seg, compName: c.name, updated: Date.now() };
+  doc.products = (doc.products || []).slice(0, APP_MAX_PRODUCTS);
+  try { await Cloud.withTimeout(Cloud.putApp(id, doc), 10000); } catch (e) { return 'Não foi possível salvar agora. Tente de novo.'; }
+  ctx.apps[id] = { ...doc, id }; ctx.appsVer = (ctx.appsVer || 0) + 1;
+  return null;
+};
+ctx.deleteApp = async (c) => { const id = compDocId(c); try { await Cloud.delApp(id); } catch (e) { return 'Não foi possível apagar agora.'; } delete ctx.apps[id]; return null; };
+ctx.buyApp = (appId, prodId) => {
+  const app = ctx.apps[appId]; if (!app) return 'App não encontrado';
+  const prod = (app.products || []).find((p) => p.id === prodId); if (!prod) return 'Produto não encontrado';
+  const r = G.buyAppItem(ctx.s, app, prod);
+  if (typeof r === 'string') return r;
+  if (app.owner !== ctx.uid && r.profit > 0) Cloud.sendPix(ctx.uid, ctx.s.name, app.owner, r.profit, `${app.name}: ${prod.name}`.slice(0, 50), { kind: 'appsale', app: appId, item: prod.name }).catch(() => {});
+  afterAction(); pushCloud().catch(() => {});
+  return r;
+};
 // ===== Ofertas de itens exclusivos entre jogadores =====
 const OFFER_TTL = 24 * 3600_000;
 ctx.offers = {};
@@ -464,6 +495,14 @@ async function claimOne(id) {
         UI.toast(`📣 OPA: <b>${esc(t.fromName)}</b> recomprou suas ações! +${money(t.amount)}`, 'gold');
         notify('📣', `<b>${esc(t.fromName)}</b> fez uma OPA e recomprou suas ações (${esc(t.desc || '')}): <b class="up">+${money(t.amount)}</b>.`);
         afterAction(); UI.render(); pushCloud().catch(() => {});
+        pendingPix.delete(id);
+        return;
+      }
+      if (t.kind === 'appsale') {
+        ctx.s.stats.appSales = (ctx.s.stats.appSales || 0) + 1;
+        UI.toast(`📱 <b>${esc(t.fromName)}</b> comprou ${esc(t.item || 'um produto')} no seu app! +${money(t.amount)}`, 'gold');
+        notify('📱', `<b>${esc(t.fromName)}</b> comprou <b>${esc(t.item || 'um produto')}</b> no seu app: <b class="up">+${money(t.amount)}</b> de lucro`);
+        afterAction(); pushCloud().catch(() => {});
         pendingPix.delete(id);
         return;
       }

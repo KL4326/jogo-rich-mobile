@@ -66,6 +66,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 export function init(ctx) {
   C = ctx;
   C.openCare = (k) => careModal(k);
+  C.onCare = () => { renderTop(); refresh(); };
   document.addEventListener('click', onClick);
   document.addEventListener('input', (e) => { if (e.target.id === 'pixdesc' && $('#pixcount')) $('#pixcount').textContent = e.target.value.length + '/50'; if (e.target.id === 'amt') updProj(); const k = e.target.dataset && e.target.dataset.vol; if (k) { A.setVol(k, +e.target.value); if (k === 'svol') A.sfx('coin'); } });
   // No PC: rodinha do mouse rola as faixas horizontais

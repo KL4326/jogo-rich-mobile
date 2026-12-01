@@ -187,3 +187,11 @@ export async function getCompanies() {
 // OPA: o dono zera a lista de acionistas da empresa
 export const clearHolders = (id) => F.updateDoc(F.doc(db, 'companies', id), { holders: {}, float: 0, updated: Date.now() });
 export async function getCompany(id) { const sn = await F.getDoc(F.doc(db, 'companies', id)); return sn.exists() ? { id, ...sn.data() } : null; }
+
+// ---------- Loja de Apps ----------
+export const putApp = (id, data) => F.setDoc(F.doc(db, 'apps', id), data, { merge: true });
+export const delApp = (id) => F.deleteDoc(F.doc(db, 'apps', id));
+export async function getApps() {
+  const snap = await F.getDocs(F.collection(db, 'apps'));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}

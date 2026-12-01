@@ -708,3 +708,26 @@ export const SICKNESS = {
 };
 // horas para esvaziar cada barra (jogando); fora do jogo cai 4x mais devagar e nunca abaixo de 10
 export const VIT = { foodH: 8, waterH: 5, starveH: 6, regenH: 12, offlineSpeed: 0.25, offlineFloor: 10, weakHp: 30, weakMult: 0.75 };
+
+// ===== Loja de Apps (empresas dos jogadores vendem pelo celular) =====
+// Cada produto tem um tipo e um "tamanho" que define o efeito e o custo de produção.
+// O dono escolhe o preço (nunca abaixo do custo) e recebe o lucro (preço − custo) a cada venda.
+export const APP_SEGS = ['alimentos', 'moda', 'tech', 'farma'];
+export const APP_KINDS = {
+  alimentos: [
+    { id: 'comida', name: 'Comida', icons: ['🍔', '🍕', '🍝', '🍣', '🌮', '🥗', '🍗', '🥪', '🍩', '🍰'], sizes: [{ n: 'Porção pequena', food: 20, cost: 8 }, { n: 'Porção média', food: 45, cost: 20 }, { n: 'Porção grande', food: 80, cost: 45 }, { n: 'Banquete', food: 100, hp: 10, cost: 120 }] },
+    { id: 'bebida', name: 'Bebida', icons: ['🥤', '🧃', '☕', '🧋', '🍹', '💧', '🥛', '🍵'], sizes: [{ n: 'Copo pequeno', water: 30, cost: 4 }, { n: 'Copo médio', water: 55, cost: 10 }, { n: 'Garrafa grande', water: 90, cost: 22 }] },
+  ],
+  farma: [
+    { id: 'remedio', name: 'Remédio', icons: ['💊', '🧪', '💉', '🩹', '🌡️'], sizes: [{ n: 'Antigripal', cure: 'gripe', hp: 15, cost: 15 }, { n: 'Soro + Probiótico', cure: 'virose', hp: 15, water: 30, cost: 18 }, { n: 'Analgésico', cure: 'enxaqueca', hp: 15, cost: 10 }, { n: 'Kit cura-tudo', cure: '*', hp: 40, cost: 120 }] },
+    { id: 'vitamina', name: 'Vitamina', icons: ['🍊', '💪', '🌿', '🧴'], sizes: [{ n: 'Simples', hp: 15, cost: 10 }, { n: 'Forte', hp: 35, cost: 30 }, { n: 'Premium', hp: 60, cost: 80 }] },
+  ],
+  moda: [
+    { id: 'roupa', name: 'Peça de roupa', icons: ['👕', '👗', '👖', '🧥', '👟', '👜', '🕶️', '🧢', '👠', '🧣'], sizes: [{ n: 'Básica', style: 5, cost: 60 }, { n: 'De grife', style: 20, cost: 500 }, { n: 'Alta-costura', style: 80, cost: 4000 }] },
+  ],
+  tech: [
+    { id: 'gadget', name: 'Gadget', icons: ['🎧', '⌚', '💻', '📱', '🎮', '📷', '🖥️', '🔋'], sizes: [{ n: '+5% nos negócios por 1h', buff: 0.05, mins: 60, cost: 200 }, { n: '+10% nos negócios por 1h', buff: 0.1, mins: 60, cost: 900 }, { n: '+20% nos negócios por 30 min', buff: 0.2, mins: 30, cost: 3000 }] },
+  ],
+};
+export const APP_COLORS = ['#ff5d73', '#ff8a3d', '#ffc93c', '#2bc46f', '#3ddc84', '#4da3ff', '#2a6bff', '#8f6bff', '#ff6bb5', '#2e2453'];
+export const APP_MAX_PRODUCTS = 8;
