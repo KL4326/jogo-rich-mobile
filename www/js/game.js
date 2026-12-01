@@ -269,12 +269,29 @@ export function die(s, mk) {
 // ===== ⚡ Aceleradores VIP (liberados pelo Criador) =====
 export const BOOST = { mult: 2, mins: 30 };
 export const boostUntil = (s) => (s.boost && s.boost.until > Date.now() ? s.boost.until : 0);
+export const isVip = (s) => !!(s.boost && s.boost.vipUntil > Date.now());
 export const boostMult = (s) => (boostUntil(s) ? BOOST.mult : 1);
 // cada acelerador soma +30 min (se já tiver um ativo, estende)
-export function addBoost(s, n = 1) {
+export function addBoost(s, n = 1, mins = BOOST.mins) {
   const now = Date.now();
-  s.boost = { until: Math.max(now, boostUntil(s)) + n * BOOST.mins * 60_000, total: ((s.boost || {}).total || 0) + n };
+  const until = Math.max(now, boostUntil(s)) + n * mins * 60_000;
+  s.boost = { ...(s.boost || {}), until, total: ((s.boost || {}).total || 0) + (mins === BOOST.mins ? n : 0) };
+  if (mins === BOOST.mins) s.boost.vipUntil = until; // selo ⚡VIP só para o acelerador pago
   return s.boost;
+}
+// 🎬 Vídeo com recompensa (AdMob, só no app): 2x renda por 5 min, até 8 por dia, com 5 min entre um e outro
+export const ADREWARD = { mins: 5, perDay: 8, gapMin: 5 };
+export function adStatus(s) {
+  const day = new Date().toDateString();
+  const a = s.ads && s.ads.day === day ? s.ads : { day, n: 0, last: 0 };
+  const wait = Math.max(0, (a.last || 0) + ADREWARD.gapMin * 60_000 - Date.now());
+  return { left: ADREWARD.perDay - a.n, wait };
+}
+export function adReward(s) {
+  const day = new Date().toDateString();
+  if (!s.ads || s.ads.day !== day) s.ads = { day, n: 0, last: 0 };
+  s.ads.n++; s.ads.last = Date.now();
+  return addBoost(s, 1, ADREWARD.mins);
 }
 export function incomeBreakdown(s, mk) {
   const bm = boostMult(s); // ⚡ acelerador VIP

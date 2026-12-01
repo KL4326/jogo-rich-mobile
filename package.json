@@ -9,6 +9,7 @@
     "build:firebase": "esbuild tools/firebase-entry.js --bundle --format=esm --minify --outfile=www/vendor/firebase.js"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^8.5.1",
     "@capacitor/android": "8.6.2",
     "@capacitor/core": "8.6.2"
   },

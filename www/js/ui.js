@@ -321,6 +321,7 @@ const handlers = {
   help: () => openHelp(),
   event: (d, el) => { if (d.yes === '1') burst(el); if (modalOpen()) closeModal(); C.answerEvent(d.yes === '1'); },
   hpanel: (d) => homePanel(d.k),
+  watchad: () => watchAd(),
   openstore: () => (G.hasPhone(C.s) ? import('./phone.js').then((m) => { C.phone = m; m.open(C, 'loja'); }) : handlers.phone()),
   care: (d) => careModal(d.shop || 'mercado'),
   carebuy: (d, el) => { const r = act(() => G.buyCare(C.s, C.mk, d.id), null, el); if (r) { A.sfx('coin'); toast(`${r.it.icon} ${r.it.name}${r.cured ? ` · ${r.cured.icon} ${r.cured.name} curada!` : ''}${r.viaCash ? '<br><small>Pago com dinheiro: o limite do cartão não cobria.</small>' : ''}`, 'ok', false); careModal(ui.careShop); renderTop(); refresh(); } },
@@ -1509,6 +1510,7 @@ function homeStage() {
       ${ex.length ? rbtn('hpanel" data-k="excl', EXCL_ART[ex[0].id] ? `<span class="hsart">${EXCL_ART[ex[0].id]()}</span>` : ex[0].icon, 'Exclusivo', 'gold') : ''}
       ${rbtn('hpanel" data-k="quest', '⭐', 'Missão', 'star', q ? '<i class="hsdot"></i>' : '')}
       ${next ? rbtn('hpanel" data-k="card', `<span class="hsmc ${next.cls}"></span>`, 'Cartão') : ''}
+      ${AdMob() ? rbtn('watchad', '🎬', 'Vídeo 2x', 'adbtn', G.adStatus(s).left > 0 && !G.adStatus(s).wait ? '<i class="hsdot"></i>' : '') : ''}
       ${rbtn('news', '📰', 'Jornal')}
       ${rbtn('phone', '📱', 'Celular', `phonebtn ${G.hasPhone(s) ? '' : 'nophone'}`, '<i class="pdot" style="display:none"></i>')}
     </div>
@@ -1536,6 +1538,26 @@ function careModal(shop = 'mercado') {
     <div class="seg2 caretabs"><button class="${shop === 'mercado' ? 'on' : ''}" data-act="care" data-shop="mercado">🛒 Mercado</button><button class="${shop === 'farmacia' ? 'on' : ''}" data-act="care" data-shop="farmacia">💊 Farmácia</button></div>
     <div class="carelist">${items.map((it) => { const pr = G.carePrice(s, C.mk, it); const need = it.cure && it.cure !== '*' && v.sick === it.cure; return `<div class="careitem ${need ? 'need' : ''}"><span class="cico">${it.icon}</span><div class="grow"><b>${it.name}${need ? ' <em>👈 você precisa</em>' : ''}</b><small>${eff(it)}</small></div><button class="btn sm gold" data-act="carebuy" data-id="${it.id}" data-cost="${pr}"><span>${money(pr)}</span></button></div>`; }).join('')}</div>
     <p class="muted small">⏳ A fome e a sede caem com o tempo (fora do jogo bem mais devagar, e nunca chegam a matar). Se uma delas zerar, a vida começa a cair. Se a vida zerar, o personagem morre e renasce do zero (mantendo o legado). Os preços acompanham a sua renda.</p>`);
+}
+// ---------- 🎬 Vídeo com recompensa (AdMob, só no app Android) ----------
+const ADS = { unit: 'ca-app-pub-6470810835985059/7899380045', testing: true }; // testing: anúncios de teste até o Google aprovar a conta
+const AdMob = () => (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) || null;
+let adsReady = null;
+function adsInit() { const M = AdMob(); if (!M) return Promise.reject(new Error('sem anúncios')); return adsReady || (adsReady = M.initialize({ initializeForTesting: ADS.testing })); }
+async function watchAd() {
+  const M = AdMob(); if (!M) return toast('🎬 Os vídeos com recompensa só funcionam no app Android do Magnata.', 'err');
+  const st = G.adStatus(C.s);
+  if (st.left <= 0) return toast('🎬 Você já assistiu todos os vídeos de hoje. Volte amanhã!', 'err');
+  if (st.wait > 0) return toast(`🎬 Próximo vídeo liberado em ${dur(st.wait)}`, 'err');
+  try {
+    toast('🎬 Carregando o vídeo…', 'ok', false);
+    await adsInit();
+    await M.prepareRewardVideoAd({ adId: ADS.unit, isTesting: ADS.testing });
+    const r = await M.showRewardVideoAd();
+    if (!r) return;
+    G.adReward(C.s); C.afterAction(); C.saveNow && C.saveNow();
+    A.sfx('cash'); confetti(false); toast(`🎬 Obrigado! <b>2x em toda a renda</b> por ${G.ADREWARD.mins} min ⚡`, 'gold'); render();
+  } catch (e) { toast('🎬 Nenhum vídeo disponível agora. Tente de novo em alguns minutos.', 'err'); }
 }
 // painéis dos botões redondos
 function homePanel(k) {
@@ -1626,7 +1648,7 @@ function flowHTML() {
   return rows.map(([n, v]) => `<div class="fr"><span>${n}</span><b class="${v < 0 ? 'down' : 'up'}">${v < 0 ? '-' : '+'}${money(Math.abs(v))}</b></div>`).join('') +
     `<div class="fr total"><span>Sobra por dia</span><b class="${ib.net < 0 ? 'down' : 'up'}">${money(ib.net)}</b></div>` +
     (G.lifeMult(C.s) > 1 ? `<div class="fr"><span>😊 Felicidade e descanso</span><b>+${Math.round((G.lifeMult(C.s) - 1) * 100)}%</b></div>` : '') +
-    (G.boostUntil(C.s) ? `<div class="fr"><span>⚡ Acelerador VIP (mais ${dur(G.boostUntil(C.s) - Date.now())})</span><b class="up">2x</b></div>` : '') +
+    (G.boostUntil(C.s) ? `<div class="fr"><span>⚡ Acelerador 2x (mais ${dur(G.boostUntil(C.s) - Date.now())})</span><b class="up">2x</b></div>` : '') +
     `<div class="fr"><span>⭐ Bônus de nível</span><b>+${Math.round(LEVEL_BONUS * 100 * (G.level(C.s) - 1))}%</b></div>` +
     (G.isBankrupt(C.s) ? '<div class="fr"><span>💀 Falido(a)</span><b class="down">−30%</b></div>' : '') +
     (C.s.adj && C.s.adj.wage > 1.001 ? `<div class="fr"><span>📈 Reajustes acumulados (renascer zera)</span><b class="down">salários +${Math.round((C.s.adj.wage - 1) * 100)}% · seguros +${Math.round((C.s.adj.ins - 1) * 100)}% · manutenção +${Math.round((C.s.adj.manut - 1) * 100)}%</b></div>` : '') +
@@ -2193,7 +2215,7 @@ function vRanking() {
   ${creator && !creator.loading && !yearMode ? creatorCard(creator, false) : ''}
   ${yearMode ? seasonBoards(cy) : `<div class="stage"><i class="spot s1"></i><i class="spot s2"></i><i class="spot s3"></i><div class="podium">${pod.map((p, i) => p && !p.loading ? `<div class="pcol ${cls[i]} ${p.me ? 'me' : ''}"><div class="pav2" ${p.me ? '' : `data-act="friend" data-id="${p.id}"`}>${i === 1 ? '<i class="halo"></i><span class="crown">👑</span><i class="spark k1">✦</i><i class="spark k2">✦</i><i class="spark k3">✧</i>' : ''}${avatarSVG(p.look, { size: i === 1 ? 110 : 90 })}${p.online || p.me ? '<i class="on"></i>' : ''}</div><b>${esc(p.n)}</b><small>${yearMode ? pctTxt(p.w) : money(p.w)}</small><div class="pbar"><span>${medal[i]}</span><em>${[2, 1, 3][i]}</em></div></div>` : `<div class="pcol empty ${cls[i]}"><div class="pbar"><em>${[2, 1, 3][i]}</em></div></div>`).join('')}</div><div class="stagefloor"></div></div>
   <div class="ranklist">${all.map((p, i) => `<div class="rank ${p.me ? 'me' : ''}" ${p.me || p.loading || p.stranger ? '' : `data-act="friend" data-id="${p.id}"`}><span class="pos">${i + 1}º</span><span class="rav">${p.loading ? '' : avatarSVG(p.look, { size: 52 })}</span>
-      <div class="grow"><b>${p.home || ''} ${esc(p.n)}${p.me ? ' (você)' : ''}${((p.me ? Object.keys(s.excl || {}) : (C.friends[p.id] || {}).excl) || []).map((id) => (EXCL[id] ? ` <span class="exclmini">${EXCL[id].icon}</span>` : '')).join('')}${(p.me ? G.boostUntil(s) : (C.friends[p.id] || {}).vip) ? ' <span class="vipmark" title="Acelerador VIP ativo">⚡VIP</span>' : ''}${(p.me ? s.titles : (C.friends[p.id] || {}).titles) ? ` <span class="club">🏆${p.me ? s.titles : C.friends[p.id].titles}</span>` : ''}</b>${p.loading ? '' : `<small>⭐${p.l} · 💳${CARDS[p.c].name} · 🎖️${p.a} · ${G.STATUS[G.statusIdx(p.p || 0)].icon}${fmt(p.p)}${G.STATUS[G.statusIdx(p.p || 0)].club ? ' · <span class="club">👑 Clube</span>' : ''}</small><small class="${p.online || p.me ? 'up' : ''}">${p.me ? '🟢 você' : p.online ? '🟢 jogando agora' : '⚪ visto ' + ago(p.t)} · ${p.net >= 0 ? '+' : ''}${fmt(p.net || 0)}/dia</small>`}</div>
+      <div class="grow"><b>${p.home || ''} ${esc(p.n)}${p.me ? ' (você)' : ''}${((p.me ? Object.keys(s.excl || {}) : (C.friends[p.id] || {}).excl) || []).map((id) => (EXCL[id] ? ` <span class="exclmini">${EXCL[id].icon}</span>` : '')).join('')}${(p.me ? G.isVip(s) : (C.friends[p.id] || {}).vip) ? ' <span class="vipmark" title="Acelerador VIP ativo">⚡VIP</span>' : ''}${(p.me ? s.titles : (C.friends[p.id] || {}).titles) ? ` <span class="club">🏆${p.me ? s.titles : C.friends[p.id].titles}</span>` : ''}</b>${p.loading ? '' : `<small>⭐${p.l} · 💳${CARDS[p.c].name} · 🎖️${p.a} · ${G.STATUS[G.statusIdx(p.p || 0)].icon}${fmt(p.p)}${G.STATUS[G.statusIdx(p.p || 0)].club ? ' · <span class="club">👑 Clube</span>' : ''}</small><small class="${p.online || p.me ? 'up' : ''}">${p.me ? '🟢 você' : p.online ? '🟢 jogando agora' : '⚪ visto ' + ago(p.t)} · ${p.net >= 0 ? '+' : ''}${fmt(p.net || 0)}/dia</small>`}</div>
       <div class="right"><b class="${yearMode ? (p.w >= 0 ? 'up' : 'down') : ''}">${p.loading ? '…' : yearMode ? pctTxt(p.w) : money(p.w)}</b>${p.me ? '' : p.stranger ? (p.tag && !(s.sent || {})[p.id] ? `<button class="lnk" data-act="invitetag" data-tag="${esc(p.tag)}">+ convidar</button>` : (s.sent || {})[p.id] ? '<small class="muted">convidado</small>' : '') : global ? '' : `<button class="lnk" data-act="delfriend" data-id="${p.id}">remover</button>`}</div></div>`).join('')}</div>
   ${all.length > 6 ? `<small class="muted center rkcount">${all.length} jogadores · role a lista para ver todos ↕️</small>` : ''}`}
   ${s.friends.length || global || yearMode ? '' : '<p class="muted center">Ainda só você aqui! Adicione a família pela tag 👇</p>'}
