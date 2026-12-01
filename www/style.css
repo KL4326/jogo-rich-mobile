@@ -1840,3 +1840,11 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .whylist { display: flex; flex-direction: column; gap: 6px; background: #f8f9fd; border-radius: 12px; padding: 8px; }
 .whyrow { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; }
 .whyrow > div { display: flex; flex-direction: column; } .whyrow small { color: var(--ink2); font-size: 11px; }
+/* páginas de apps no celular */
+.ppages { width: 100%; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.ppages::-webkit-scrollbar { display: none; }
+.ppage { flex: 0 0 100%; scroll-snap-align: start; }
+.ppage .pgrid { padding-bottom: 6px; }
+.pdots { display: flex; justify-content: center; gap: 6px; margin: 8px 0 0; }
+.pdots i { width: 7px; height: 7px; border-radius: 50%; background: #ffffff66; transition: background .2s, transform .2s; }
+.pdots i.on { background: #fff; transform: scale(1.2); }

@@ -103,12 +103,27 @@ function draw() {
   $('.pframe').classList.toggle('lt', !['home', 'camera', 'banco', 'appv'].includes(app));
   scr.innerHTML = v();
   if (app === 'chat') { const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight; }
+  const pp = $('.ppages');
+  if (pp) {
+    const pg = Math.min(st.page || 0, (+pp.dataset.n || 1) - 1);
+    pp.scrollLeft = pg * pp.clientWidth;
+    pp.addEventListener('scroll', () => { const i = Math.round(pp.scrollLeft / Math.max(1, pp.clientWidth)); if (i !== st.page) { st.page = i; el.querySelectorAll('.pdots i').forEach((d, k) => d.classList.toggle('on', k === i)); } }, { passive: true });
+  }
   if (app === 'pview' && st.pvBottom) { st.pvBottom = false; scr.scrollTop = scr.scrollHeight; }
 }
 const bar = (t, back = 'home', extra = '') => `<div class="ptop"><button data-pa="go" data-a="${back}">‹</button><b>${t}</b>${extra || '<span></span>'}</div>`;
 const needNet = (t) => `${bar(t)}<div class="pempty">📡<p>Esse app precisa de internet e de uma conta conectada.</p></div>`;
 
 // ---------- tela inicial ----------
+// apps em páginas (12 por página), rolando para o lado como num celular de verdade
+const PER_PAGE = 12;
+function appPages(items) {
+  const pages = [];
+  for (let i = 0; i < items.length; i += PER_PAGE) pages.push(items.slice(i, i + PER_PAGE));
+  const n = pages.length;
+  return `<div class="ppages" data-n="${n}">${pages.map((pg) => `<div class="ppage"><div class="pgrid">${pg.join('')}</div></div>`).join('')}</div>
+    ${n > 1 ? `<div class="pdots">${pages.map((_, i) => `<i class="${i === (st.page || 0) ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
+}
 function home() {
   if ((C.s.myApps || []).length || (C.myAppComps && C.myAppComps().length)) loadApps(() => app === 'home');
   const n = unread();
@@ -117,7 +132,7 @@ function home() {
   const ico = ([a, i, t, c, b]) => `<button class="papp" data-pa="go" data-a="${a}"><span class="pico ${c}">${i}${b ? `<i>${b}</i>` : ''}</span>${t}</button>`;
   return `<div class="pwall"><div class="pbig">${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><small>${cap(d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</small>
     <div class="pwidget" data-pa="go" data-a="banco"><span>🏦</span><div><small>Saldo · Banco Central</small><b>${money(C.s.cash)}</b></div></div>
-    <div class="pgrid">${apps.map(ico).join('')}${installed().map((a) => `<button class="papp" data-pa="openapp" data-id="${a.id}"><span class="pico uapp" style="background:${a.color || '#8f6bff'}">${a.icon || '📱'}</span>${esc((a.name || '').slice(0, 12))}</button>`).join('')}</div>
+    ${appPages([...apps.map(ico), ...installed().map((a) => `<button class="papp" data-pa="openapp" data-id="${a.id}"><span class="pico uapp" style="background:${a.color || '#8f6bff'}">${a.icon || '📱'}</span>${esc((a.name || '').slice(0, 12))}</button>`)])}
     <div class="papps dock">${[apps[2], apps[3], apps[4], apps[0]].map(ico).join('')}</div></div>`;
 }
 
