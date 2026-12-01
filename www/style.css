@@ -1833,3 +1833,6 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .extrow { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eef2fa; }
 .extrow .grow { display: flex; flex-direction: column; } .extrow small { font-size: 11.5px; color: var(--ink2); }
 .ccard.pcc { aspect-ratio: 1.75; padding: 10px 14px; font-size: 12px; border-radius: 14px; }
+/* carro mais atrás (atrás dos personagens), maior */
+.hscar { left: 22%; right: auto; bottom: 14%; font-size: min(19cqh, 36cqw); z-index: 1; transform: none; filter: drop-shadow(0 8px 6px #0004); }
+.hscar { left: 1%; bottom: 13%; font-size: min(18cqh, 34cqw); }
