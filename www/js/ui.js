@@ -321,6 +321,7 @@ const handlers = {
   help: () => openHelp(),
   event: (d, el) => { if (d.yes === '1') burst(el); if (modalOpen()) closeModal(); C.answerEvent(d.yes === '1'); },
   hpanel: (d) => homePanel(d.k),
+  openstore: () => (G.hasPhone(C.s) ? import('./phone.js').then((m) => { C.phone = m; m.open(C, 'loja'); }) : handlers.phone()),
   care: (d) => careModal(d.shop || 'mercado'),
   carebuy: (d, el) => { const r = act(() => G.buyCare(C.s, C.mk, d.id), null, el); if (r) { A.sfx('coin'); toast(`${r.it.icon} ${r.it.name}${r.cured ? ` · ${r.cured.icon} ${r.cured.name} curada!` : ''}`, 'ok', false); careModal(ui.careShop); renderTop(); refresh(); } },
   halert: (d) => homePanel(d.k),
@@ -1131,6 +1132,15 @@ function linesBox(c) {
     <div class="grow"><b>Linhas de produção: ${used}/${n} em uso</b><small>Cada linha desenvolve um produto (ou nova versão) ao mesmo tempo.${n > 1 ? ` Manutenção: ${money((n - 1) * G.lineUpkeep(C.s, c))}/dia.` : ''}</small></div>
     ${n < max ? `<button class="btn sm gold" data-act="buyline" data-id="${c.id}" data-cost="${G.lineCost(c)}" ${c.products.length ? '' : 'disabled'}><em>＋ Linha</em><span>${money(G.lineCost(c))}</span></button>` : '<small class="muted">máximo</small>'}</div>`;
 }
+// aviso para lançar o app da empresa na Loja de Apps
+function appNotice(c) {
+  if (!['alimentos', 'moda', 'tech', 'farma', 'fintech'].includes(c.seg) || !C.cloud) return '';
+  C.refreshApps && C.refreshApps().then(() => {});
+  const a = (C.apps || {})[C.appIdOf ? C.appIdOf(c) : ''];
+  const bank = c.seg === 'fintech';
+  if (a) return `<div class="appnote ok" data-act="openstore"><span class="atile" style="background:${a.color || '#8f6bff'}">${a.icon || '📱'}</span><div class="grow"><b>📱 App "${esc(a.name)}" publicado</b><small>${bank ? 'Gerencie empréstimos, juros e clientes' : `${(a.products || []).length} produto(s) à venda`} no celular → Loja de Apps → ⚙️ Painel</small></div><span class="more">›</span></div>`;
+  return `<div class="appnote" data-act="openstore"><span class="atile" style="background:#ffc93c">📲</span><div class="grow"><b>Lance o app ${bank ? 'do seu banco' : 'da sua empresa'}!</b><small>${bank ? 'Empreste dinheiro aos jogadores e ganhe com os juros.' : 'Venda seus produtos para todos os jogadores pelo celular.'} Toque aqui → Loja de Apps → ＋ Criar app.</small></div><span class="more">›</span></div>`;
+}
 function vCompany(id) {
   const s = C.s, mk = C.mk, c = G.findComp(s, id);
   const seg = SEGMENT[c.seg], st = G.compStats(s, c, mk), price = G.compPrice(s, c, mk);
@@ -1186,6 +1196,7 @@ function vCompany(id) {
     ${!c.products.length ? '<p class="hint small">👉 Comece pelo 1º produto lá embaixo. Depois contrate 🏭 Produção para fabricar e 🤝 Vendas / 📣 Marketing para vender mais.</p>' : ''}
     <small class="muted">Clima do setor ${WXN[reg].toLowerCase()} (${st.clima > 1 ? '+30%' : st.clima < 1 ? '−40%' : 'normal'}) · Gestão ${st.mg > 1 ? '+' + Math.round((st.mg - 1) * 100) + '%' : 'sem bônus'} · Vendas e marketing +${Math.round((st.boost - 1) * 100)}%</small>
   </div>
+  ${appNotice(c)}
   ${tabsBar}
   ${cs === 'relatorio' ? report : ''}
   ${cs === 'geral' || cs === 'produtos' ? `<h4 class="sec">📦 Produtos</h4>${linesBox(c)}<div class="prodlist">${prodRows}</div>` : ''}

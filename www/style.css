@@ -1788,3 +1788,22 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .apick.col { flex-direction: column; }
 .apick.col button { height: auto; padding: 8px 12px; text-align: left; display: flex; flex-direction: column; font: 600 13px system-ui; color: var(--ink); }
 .apick.col small { font-size: 11.5px; color: var(--ink2); }
+
+/* casa visível: personagens do lado direito, casa à esquerda, carro na frente à esquerda */
+.hshouse { left: -4%; width: 64%; bottom: 31%; }
+.hscast, .hscast.duo { justify-content: flex-end; padding-right: 64px; padding-left: 0; }
+.hscast .me .avatar { height: 54cqh; }
+.hscast.duo .me .avatar { height: 50cqh; }
+.hscast.duo .partner .avatar { height: 45cqh; }
+.hscast.duo .partner { margin-right: -7cqh; }
+.hscast::before { left: auto; right: 40px; margin-left: 0; }
+.hscar { left: -2%; right: auto; bottom: 3%; font-size: 15cqh; transform: none; z-index: 3; }
+.appnote { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border-radius: 18px; background: linear-gradient(135deg, #fff8dc, #ffe9a6); color: var(--ink); box-shadow: 0 5px 0 #e0a612, 0 0 16px #ffd23c55; cursor: pointer; animation: notebob 2.4s ease-in-out infinite; }
+@keyframes notebob { 50% { transform: translateY(-2px); box-shadow: 0 7px 0 #e0a612, 0 0 24px #ffd23c99; } }
+.appnote.ok { background: var(--card); box-shadow: 0 5px 0 var(--edge); animation: none; }
+.appnote .grow { display: flex; flex-direction: column; } .appnote small { color: var(--ink2); font-weight: 600; }
+.appnote .more { font-size: 24px; color: var(--ink2); }
+.hscast.duo .me .avatar { height: 46cqh; }
+.hscast.duo .partner .avatar { height: 41cqh; }
+.hscast.duo .partner { margin-right: -9cqh; }
+.hshouse { width: 60%; }
