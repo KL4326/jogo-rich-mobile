@@ -110,6 +110,7 @@ const needNet = (t) => `${bar(t)}<div class="pempty">📡<p>Esse app precisa de 
 
 // ---------- tela inicial ----------
 function home() {
+  if ((C.s.myApps || []).length || (C.myAppComps && C.myAppComps().length)) loadApps(() => app === 'home');
   const n = unread();
   const apps = [['camera', '📷', 'Câmera', 'cam'], ['galeria', '🖼️', 'Galeria', 'gal'], ['papo', '💬', 'Vapo‑Vapo', 'papo', n], ['vitrine', '✨', 'Instantâneo', 'vit'], ['banco', '🏦', 'Banco', 'bank'], ['mercado', '🛒', 'Mercado', 'mkt'], ['farmacia', '💊', 'Farmácia', 'pharma'], ['loja', '🛍️', 'Loja de Apps', 'store']];
   const d = new Date();
@@ -149,7 +150,7 @@ function bankCard() {
       <div class="bkrow small"><span>Total no cartão (com parcelas futuras)</span><span>${money(G.ccOwed(s))}</span></div>
       <small class="muted">A fatura fecha a cada 30 min e é paga sozinha com seu saldo. Se faltar, vai para o rotativo (com juros).</small>
       <div class="bkbtns"><button class="pbtn" data-pa="bkfat" data-all="0" ${G.ccCurrent(s) > 0 ? '' : 'disabled'}>Pagar fatura</button><button class="pbtn ghost" data-pa="bkfat" data-all="1" ${G.ccOwed(s) > 0 ? '' : 'disabled'}>Quitar tudo</button></div></div>
-    ${Object.keys(s.extCards || {}).length ? `<div class="bkbox"><b>💳 Cartões de outros bancos</b>${Object.entries(s.extCards).map(([id, k]) => `<div class="extrow"><span class="mcard" style="background:${k.color || '#2a6bff'}">${esc(k.name.slice(0, 10))}</span><div class="grow"><b>${esc(k.name)}</b><small>${esc(k.bankName)} · livre ${money(G.extAvail(s, id))} de ${money(k.limit)}</small><small>Fatura aberta: <b>${money(k.used)}</b></small></div><button class="pchip" data-pa="extpay" data-id="${id}" ${k.used >= 1 ? '' : 'disabled'}>Pagar</button></div>`).join('')}<small class="muted">Escolha esses cartões em "Pagar com" nas compras.</small></div>` : ''}`;
+`;
 }
 function bankLoan() {
   const s = C.s, c = G.card(s), avail = Math.max(0, c.limit - s.debt);
@@ -159,7 +160,6 @@ function bankLoan() {
     <div class="bkquick">${[0.1, 0.25, 0.5, 1].map((f) => `<button class="pchip" data-pa="bkfill" data-v="${Math.floor(avail * f)}">${f === 1 ? 'Máx' : f * 100 + '%'}</button>`).join('')}</div>
     <div class="bkbtns"><button class="pbtn" data-pa="bkloan" data-k="borrow">Pegar emprestado</button><button class="pbtn ghost" data-pa="bkloan" data-k="repay" ${s.debt > 0 ? '' : 'disabled'}>Pagar dívida</button></div>
     ${s.debt > 0 ? `<button class="pchip wide" data-pa="bkfill" data-v="${Math.ceil(Math.min(s.debt, s.cash))}">Preencher com a dívida toda</button>` : ''}
-    ${Object.keys(s.bankDebts || {}).length ? `<div class="bkbox"><b>🏦 Dívidas com bancos de jogadores</b>${Object.entries(s.bankDebts).map(([id, d]) => `<div class="bkrow" data-pa="openapp" data-id="${id}" style="cursor:pointer"><span>${esc(d.bankName)} · ${d.rate}%/dia</span><b class="down">${money(d.owed)} ›</b></div>`).join('')}<small class="muted">30% da sua renda paga essas dívidas sozinho.</small></div>` : ''}
     <small class="bkfoot">⚠️ Os juros correm sem parar. Use para crescer mais rápido, mas pague logo!</small>`;
 }
 function bankPix() {
@@ -247,7 +247,10 @@ function bankView(a) {
     <div class="bkbox" style="margin-top:12px"><div class="bkrow"><span>Juros</span><b>${a.rate || 0}% ao dia</b></div><div class="bkrow"><span>Empresta até</span><b>${money(a.maxLoan || 0)} por pedido</b></div><div class="bkrow"><span>Dinheiro disponível</span><b class="up">${money(a.avail || 0)}</b></div></div>
     ${d ? `<div class="bkbox"><div class="bkrow"><b>Sua dívida aqui</b><b class="down">${money(d.owed)}</b></div><small class="muted">30% da sua renda vai pagando sozinho. Você também pode adiantar:</small>
       <label class="bkin" style="margin:0"><input id="lpamt" type="number" inputmode="numeric" min="1" placeholder="Valor"></label><div class="bkbtns"><button class="pbtn" data-pa="lpay" data-id="${a.id}">Pagar</button><button class="pbtn ghost" data-pa="lpayall" data-id="${a.id}" data-v="${Math.ceil(Math.min(d.owed, C.s.cash))}">Quitar ${money(Math.min(d.owed, C.s.cash))}</button></div></div>` : ''}
-    ${Object.entries(C.s.extCards || {}).filter(([, k]) => k.bank === a.id).map(([id, k]) => `<div class="bkbox"><div class="bkrow"><b>💳 ${esc(k.name)}</b><b>${money(G.extAvail(C.s, id))} livre</b></div><div class="bkrow small"><span>Limite ${money(k.limit)} · fatura aberta ${money(k.used)}</span><span>${k.rate}%/dia</span></div></div>`).join('')}
+    ${Object.entries(C.s.extCards || {}).filter(([, k]) => k.bank === a.id).map(([id, k]) => `<div class="bkbox"><div class="bkcc"><div class="ccard pcc" style="background:linear-gradient(135deg, ${k.color || '#2a6bff'}, #111)"><div class="cc-top"><span class="cc-bank">${esc(k.bankName)}</span><span class="cc-tier">${esc(k.name)}</span></div><div class="chip"></div><div class="cc-num">•••• •••• •••• ${String(id.length * 977).slice(-4)}</div><div class="cc-bottom"><span>${esc(C.s.name.toUpperCase())}</span><span>💳</span></div></div></div>
+      <div class="bkrow"><span>Limite</span><b>${money(k.limit)}</b></div><div class="bkrow"><span>Disponível</span><b class="up">${money(G.extAvail(C.s, id))}</b></div><div class="bkrow"><span>Fatura aberta</span><b>${money(k.used)}</b></div>
+      <small class="muted">A fatura fecha a cada 30 min e é paga sozinha. O que faltar vira dívida com ${k.rate}%/dia de juros. Use este cartão em "Pagar com" nas compras.</small>
+      <button class="pbtn" data-pa="extpay" data-id="${id}" ${k.used >= 1 ? '' : 'disabled'}>Pagar fatura agora</button></div>`).join('')}
     ${(a.cards || []).length && !mine ? `<small class="bkfoot">💳 Este banco tem cartões: ${(a.cards || []).map((t) => esc(t.name)).join(', ')}. O dono libera para os clientes que escolher.</small>` : ''}
     ${mine ? '<small class="bkfoot">Esse é o seu banco. Gerencie no ⚙️ Painel.</small>' : asked ? '<div class="bkwarn">⏳ Pedido enviado! O dono do banco precisa aprovar (ou o banco aprova sozinho, se estiver no automático).</div>'
       : `<div class="bkbox"><b>Pedir empréstimo</b><label class="bkin" style="margin:0"><input id="lramt" type="number" inputmode="numeric" min="1" max="${a.maxLoan || 0}" placeholder="Valor (até ${money(Math.min(a.maxLoan || 0, a.avail || 0))})"></label><button class="pbtn" data-pa="lreq" data-id="${a.id}">🏦 Pedir empréstimo</button><small class="muted">Os juros correm a cada minuto do jogo e 30% da sua renda vai pagando sozinho até quitar. Dívida alta pesa no seu patrimônio!</small></div>`}`;

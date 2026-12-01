@@ -499,8 +499,9 @@ function cardNotice(id, d) {
     if (d.kind === 'cardissue') {
       const t = d.tier || {}; const cid = `${d.bank}_${t.id}`;
       s.extCards = s.extCards || {};
+      s.myApps = [...new Set([...(s.myApps || []), d.bank])];
       s.extCards[cid] = { bank: d.bank, owner: d.from, bankName: d.bankName || d.fromName, name: t.name, color: t.color, limit: t.limit, rate: t.rate, used: (s.extCards[cid] || {}).used || 0, next: Date.now() + G.FATURA_MS };
-      notify('💳', `O banco <b>${esc(d.bankName || d.fromName)}</b> liberou para você o cartão <b>${esc(t.name)}</b> com limite de <b>${money(t.limit)}</b>! Use em "Pagar com" nas compras.`);
+      notify('💳', `O banco <b>${esc(d.bankName || d.fromName)}</b> liberou para você o cartão <b>${esc(t.name)}</b> com limite de <b>${money(t.limit)}</b>! Use em "Pagar com" nas compras. Ele fica no app do banco, no seu celular.`);
       UI.toast(`💳 Você ganhou o cartão ${esc(t.name)} (limite ${money(t.limit)})!`, 'gold'); UI.confetti();
     } else if (d.kind === 'cardcancel') {
       const cid = `${d.bank}_${d.tier}`; const k = (s.extCards || {})[cid];
@@ -655,6 +656,7 @@ async function claimOne(id) {
         const dd = ctx.s.bankDebts[t.bank] || (ctx.s.bankDebts[t.bank] = { owner: t.from, bankName: t.bankName || t.fromName, owed: 0, rate: t.rate || 0.2, since: Date.now(), pend: 0 });
         dd.owed += t.amount; dd.rate = t.rate || dd.rate;
         delete (ctx.s.loanAsk || {})[t.bank];
+        ctx.s.myApps = [...new Set([...(ctx.s.myApps || []), t.bank])];
         UI.toast(`🏦 Empréstimo aprovado! +${money(t.amount)} do ${esc(t.bankName || t.fromName)}`, 'gold');
         notify('🏦', `O banco <b>${esc(t.bankName || t.fromName)}</b> te emprestou <b class="up">${money(t.amount)}</b> com juros de ${t.rate}%/dia. 30% da sua renda vai pagando sozinho até quitar.`);
         afterAction(); UI.render(); pushCloud().catch(() => {});
