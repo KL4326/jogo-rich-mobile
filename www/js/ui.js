@@ -323,7 +323,7 @@ const handlers = {
   hpanel: (d) => homePanel(d.k),
   openstore: () => (G.hasPhone(C.s) ? import('./phone.js').then((m) => { C.phone = m; m.open(C, 'loja'); }) : handlers.phone()),
   care: (d) => careModal(d.shop || 'mercado'),
-  carebuy: (d, el) => { const r = act(() => G.buyCare(C.s, C.mk, d.id), null, el); if (r) { A.sfx('coin'); toast(`${r.it.icon} ${r.it.name}${r.cured ? ` · ${r.cured.icon} ${r.cured.name} curada!` : ''}`, 'ok', false); careModal(ui.careShop); renderTop(); refresh(); } },
+  carebuy: (d, el) => { const r = act(() => G.buyCare(C.s, C.mk, d.id), null, el); if (r) { A.sfx('coin'); toast(`${r.it.icon} ${r.it.name}${r.cured ? ` · ${r.cured.icon} ${r.cured.name} curada!` : ''}${r.viaCash ? '<br><small>Pago com dinheiro: o limite do cartão não cobria.</small>' : ''}`, 'ok', false); careModal(ui.careShop); renderTop(); refresh(); } },
   halert: (d) => homePanel(d.k),
   addfriendgo: async () => {
     const inp = $('#friendtag');
@@ -1520,7 +1520,7 @@ function careModal(shop = 'mercado') {
       ${sk ? `<p class="warnbox">${sk.icon} Você está com <b>${sk.name}</b>: a vida vai caindo até tomar <b>${sk.cure}</b>.</p>` : ''}
       ${v.hp < VIT.weakHp ? '<p class="warnbox">😵 Vida baixa: seu salário está 25% menor. Coma, beba e se cuide!</p>' : ''}</div>
     <div class="seg2 caretabs"><button class="${shop === 'mercado' ? 'on' : ''}" data-act="care" data-shop="mercado">🛒 Mercado</button><button class="${shop === 'farmacia' ? 'on' : ''}" data-act="care" data-shop="farmacia">💊 Farmácia</button></div>
-    <div class="carelist" data-cardable>${items.map((it) => { const pr = G.carePrice(s, C.mk, it); const need = it.cure && it.cure !== '*' && v.sick === it.cure; return `<div class="careitem ${need ? 'need' : ''}"><span class="cico">${it.icon}</span><div class="grow"><b>${it.name}${need ? ' <em>👈 você precisa</em>' : ''}</b><small>${eff(it)}</small></div><button class="btn sm gold" data-act="carebuy" data-id="${it.id}" data-cost="${pr}"><span>${money(pr)}</span></button></div>`; }).join('')}</div>
+    <div class="carelist">${items.map((it) => { const pr = G.carePrice(s, C.mk, it); const need = it.cure && it.cure !== '*' && v.sick === it.cure; return `<div class="careitem ${need ? 'need' : ''}"><span class="cico">${it.icon}</span><div class="grow"><b>${it.name}${need ? ' <em>👈 você precisa</em>' : ''}</b><small>${eff(it)}</small></div><button class="btn sm gold" data-act="carebuy" data-id="${it.id}" data-cost="${pr}"><span>${money(pr)}</span></button></div>`; }).join('')}</div>
     <p class="muted small">⏳ A fome e a sede caem com o tempo (fora do jogo bem mais devagar, e nunca chegam a matar). Se uma delas zerar, a vida começa a cair. Se a vida zerar, o personagem morre e renasce do zero (mantendo o legado). Os preços acompanham a sua renda.</p>`);
 }
 // painéis dos botões redondos
@@ -1742,7 +1742,7 @@ function vNegocios(head) {
       <span class="bico s-${b.sector}">${b.icon}${lvl ? `<i class="lv">${lvl}</i>` : ''}<em class="wx ${wxCls(reg)}" title="${WXN[reg]}">${WX[reg]}</em></span>
       <div class="grow">
         <b>${b.name}</b>
-        <span class="pill money">+${money(profit)}/dia</span>${reg === 1 ? `<small class="wxnote hot">🔥 Setor ${SECTOR[b.sector].name} em alta: +${Math.round((G.SECTOR_MULT[1] - 1) * 100)}% no lucro</small>` : reg === -1 ? `<small class="wxnote cold">❄️ Setor ${SECTOR[b.sector].name} em queda: −${Math.round((1 - G.SECTOR_MULT[-1]) * 100)}% no lucro (passa sozinho)</small>` : ''}${lvl ? (C.s.buffs || []).filter((x) => x.until > Date.now() && (x.id === b.id || x.id === '*')).map((x) => `<small class="wxnote ${x.mult >= 1 ? 'hot' : 'cold'}">${x.mult >= 1 ? '⚡' : '⚠️'} ${x.mult >= 1 ? '+' : '−'}${Math.round(Math.abs(x.mult - 1) * 100)}% no lucro${x.id === '*' ? ' (todos os negócios)' : ''} · acaba em ${dur(x.until - Date.now())}</small>`).join('') : ''}
+        <span class="pill money">+${money(profit)}/dia</span>${reg === 1 ? `<small class="wxnote hot">🔥 Setor ${SECTOR[b.sector].name} em alta: +${Math.round((G.SECTOR_MULT[1] - 1) * 100)}% no lucro</small>` : reg === -1 ? `<small class="wxnote cold">❄️ Setor ${SECTOR[b.sector].name} em queda: −${Math.round((1 - G.SECTOR_MULT[-1]) * 100)}% no lucro (passa sozinho)</small>` : ''}${lvl ? (C.s.buffs || []).filter((x) => x.until > Date.now() && (x.id === b.id || x.id === '*')).map((x) => `<small class="wxnote ${x.mult >= 1 ? 'hot' : 'cold'}">${x.mult >= 1 ? '⚡' : '⚠️'} ${x.mult >= 1 ? '+' : '−'}${Math.round(Math.abs(x.mult - 1) * 100)}% no lucro${x.id === '*' ? ' (todos os negócios)' : ''} · acaba em ${dur(x.until - Date.now())}${x.why ? `<br>Motivo: ${esc(x.why)}` : ''}</small>`).join('') : ''}
         ${lvl && ms ? `<div class="bar thin"><i style="width:${Math.min(100, ((lvl - prevMs) / (ms - prevMs)) * 100)}%"></i></div><small>⭐ ${ms - lvl} p/ dobrar</small>` : `<small>${lvl ? '⭐ nível máximo de bônus' : SECTOR[b.sector].name}</small>`}
       </div>
       ${costBtn('buybiz', { id: b.id }, cost, lvl ? `<em>▲ ${n}</em>` : '<em>Abrir</em>')}

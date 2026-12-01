@@ -171,14 +171,18 @@ export function buyCare(s, mk, id) {
   const it = CARE.find((x) => x.id === id); if (!it) return 'Item não encontrado';
   const v = vit(s);
   if (it.cure && it.cure !== '*' && v.sick !== it.cure && !it.hp && !it.food && !it.water) return 'Você não precisa disso agora';
-  const e = shop(s, carePrice(s, mk, it)); if (e) return e;
+  // comida e remédio nunca ficam bloqueados pelo limite do cartão: se não couber, paga com dinheiro
+  let viaCash = false;
+  let e = shop(s, carePrice(s, mk, it));
+  if (e && /[Ll]imite|bloqueado/.test(e)) { e = spend(s, discPrice(s, carePrice(s, mk, it))); viaCash = !e; }
+  if (e) return e;
   if (it.food) v.food = Math.min(100, v.food + it.food);
   if (it.water) v.water = Math.min(100, v.water + it.water);
   if (it.hp) v.hp = Math.min(100, v.hp + it.hp);
   let cured = null;
   if (it.cure && v.sick && (it.cure === '*' || it.cure === v.sick)) { cured = SICKNESS[v.sick]; v.sick = null; }
   s.stats.care = (s.stats.care || 0) + 1;
-  return { it, cured };
+  return { it, cured, viaCash };
 }
 // ===== Bancos dos jogadores =====
 // Taxa em % por dia do jogo (1 dia = 1 min). O devedor paga sozinho 30% da renda até quitar.
@@ -904,7 +908,7 @@ function applyFx(s, fx, stake = 0) {
   if (fx.cashMult) { s.cash += stake * fx.cashMult; out.gain = stake * fx.cashMult; }
   if (fx.pay) payForced(s, fx.pay, 'Despesa de um imprevisto');
   if (fx.loseGood && s.goods[fx.loseGood]) delete s.goods[fx.loseGood];
-  if (fx.buff) { s.buffs = (s.buffs || []).filter((x) => x.until > now); s.buffs.push({ id: fx.buff.id, mult: fx.buff.mult, until: now + fx.buff.mins * MIN }); }
+  if (fx.buff) { s.buffs = (s.buffs || []).filter((x) => x.until > now); s.buffs.push({ id: fx.buff.id, mult: fx.buff.mult, until: now + fx.buff.mins * MIN, why: fx.why || s._evTitle || '' }); }
   if (fx.pending) { s.pending = s.pending || []; s.pending.push({ amt: stake * fx.pending.mult, at: now + fx.pending.mins * MIN, p: fx.pending.p, label: fx.pending.label }); if (!out.msg) out.msg = `⏳ Resultado em ${fx.pending.mins} min…`; }
   if (fx.aff && s.love) s.love.aff = Math.max(0, Math.min(100, s.love.aff + fx.aff));
   if (fx.compRaise) { const c = findComp(s, fx.compRaise.id); if (c) c.raise = (c.raise || 0) + fx.compRaise.v; }
@@ -939,14 +943,16 @@ export function payRot(s, amt) {
 export function answerEvent(s, yes) {
   const e = s.event;
   if (!e) return 'Nada para responder';
-  if (!yes) { s.event = null; return applyFx(s, e.nofx); }
+  if (!yes) { s.event = null; s._evTitle = `${e.icon} ${e.title} (você recusou)`; const r0 = applyFx(s, e.nofx); delete s._evTitle; return r0; }
   if (e.cost) { const err = spend(s, e.cost); if (err) return err; }
   if (e.pay) payForced(s, e.pay, e.title);
   if (e.saved) s.stats.insSaved = (s.stats.insSaved || 0) + e.saved;
   s.event = null;
   s.stats.events = (s.stats.events || 0) + 1;
   addXP(s, 10);
+  s._evTitle = `${e.icon} ${e.title}`;
   const r = applyFx(s, e.fx, e.cost || 0);
+  delete s._evTitle;
   if (e.tip) { r.msg = '🕵️ ' + e.tip; r.tip = true; }
   if (!r.msg) r.msg = e.pay ? '💸 Pago.' : e.gain ? '💰 Recebido!' : '✅ Feito!';
   return r;
@@ -962,7 +968,7 @@ export function eventTick(s, mk) {
     if (e.forced) { const r = applyFx(s, e.fx); if (r.msg) out.push(r.msg); }
     else if (e.gain && !e.cost) { applyFx(s, e.fx); s.stats.events = (s.stats.events || 0) + 1; addXP(s, 10); out.push({ auto: `${e.icon} ${e.title}`, gain: e.gain }); }
     else if (e.pay && !e.no) { payForced(s, e.pay, e.title); out.push(`💸 ${e.title}: pago automaticamente.`); }
-    else if (e.nofx) { const r = applyFx(s, e.nofx); if (r.msg) out.push(r.msg); }
+    else if (e.nofx) { s._evTitle = `${e.icon} ${e.title} (o tempo para responder acabou)`; const r = applyFx(s, e.nofx); delete s._evTitle; if (r.msg) out.push(`${e.icon} ${e.title}: ninguém respondeu a tempo. ${r.msg}`); }
   }
   if (!s.event && now > (s.nextEvent || 0)) {
     if (s.nextEvent) { s.event = makeEvent(s, mk); if (s.event) out.push({ newEvent: true }); }
