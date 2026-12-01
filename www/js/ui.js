@@ -637,8 +637,9 @@ export function render(anim = false) {
   const v = $('#view');
   const fn = { inicio: vInicio, vida: vVida, empresas: vEmpresas, investir: vInvestir, bens: vBens, perfil: vPerfil }[ui.tab];
   v.innerHTML = `<div class="page${anim ? ' anim' : ''}${ui.tab === 'inicio' ? ' home' : ''}">${fn()}</div>`;
-  v.querySelectorAll('.subtabs').forEach(centerTab);
+  // preenche as barras antes de qualquer medição de layout, para elas não "recarregarem" do zero
   refresh(true);
+  v.querySelectorAll('.subtabs').forEach(centerTab);
 }
 
 // estrela de nível: giro e faíscas ao subir de nível
@@ -662,7 +663,7 @@ function renderTop() {
       <div class="lvwrap" data-act="status"><i class="lvrays"></i><div class="lvbadge"><span data-live="lvl"></span></div></div>
       <div class="hudmid">
         <b class="pname"><span class="pst">${G.statusOf(s).icon}</span><span class="pnm">${esc(s.name)}</span></b>
-        <div class="xpbar"><i data-live-w="xp"></i><span data-live="xptxt"></span></div>
+        <div class="xpbar"><i data-live-w="xp" style="width:${Math.max(0, Math.min(100, liveWidth('xp') * 100))}%"></i><span data-live="xptxt"></span></div>
         ${hudVitals()}
       </div>
       <button class="sndbtn" data-act="snd">${A.settings().music || A.settings().sfx ? '🔊' : '🔇'}</button>
@@ -1501,12 +1502,12 @@ function homeStage() {
 }
 function hudVitals() {
   const v = G.vit(C.s), sk = v.sick && SICKNESS[v.sick];
-  const b = (k, icon) => `<span class="hv ${v[k] < 25 ? 'low' : ''}">${icon}<i class="vtrack"><i class="v-${k}" data-live-w="vit:${k}"></i></i></span>`;
+  const b = (k, icon) => `<span class="hv ${v[k] < 25 ? 'low' : ''}">${icon}<i class="vtrack"><i class="v-${k}" data-live-w="vit:${k}" style="width:${Math.max(0, Math.min(100, v[k]))}%"></i></i></span>`;
   return `<div class="hudvit" data-act="care" data-shop="${sk ? 'farmacia' : 'mercado'}">${b('hp', '❤️')}${b('food', '🍔')}${b('water', '💧')}${sk ? `<em>${sk.icon}</em>` : ''}</div>`;
 }
 function vitalsWidget() {
   const v = G.vit(C.s), sk = v.sick && SICKNESS[v.sick];
-  const bar = (k, icon) => `<div class="vbar ${v[k] < 25 ? 'low' : ''}"><span>${icon}</span><div class="vtrack"><i class="v-${k}" data-live-w="vit:${k}"></i></div></div>`;
+  const bar = (k, icon) => `<div class="vbar ${v[k] < 25 ? 'low' : ''}"><span>${icon}</span><div class="vtrack"><i class="v-${k}" data-live-w="vit:${k}" style="width:${Math.max(0, Math.min(100, v[k]))}%"></i></div></div>`;
   return `<div class="hsvital" data-act="care" data-shop="${sk ? 'farmacia' : 'mercado'}">${bar('hp', '❤️')}${bar('food', '🍔')}${bar('water', '💧')}${sk ? `<div class="vsick">${sk.icon} ${sk.name}</div>` : ''}<div class="vcta">🛒 Cuidar</div></div>`;
 }
 function careModal(shop = 'mercado') {
@@ -1515,7 +1516,7 @@ function careModal(shop = 'mercado') {
   const items = CARE.filter((x) => x.shop === shop);
   const eff = (it) => [it.food ? `🍔 +${it.food}` : '', it.water ? `💧 +${it.water}` : '', it.hp ? `❤️ +${it.hp}` : '', it.cure ? (it.cure === '*' ? '🩺 cura qualquer doença' : `cura ${SICKNESS[it.cure].name}`) : ''].filter(Boolean).join(' · ');
   modal(`<h3>${shop === 'mercado' ? '🛒 Mercado' : '💊 Farmácia'}</h3>
-    <div class="vitbox">${[['hp', '❤️', 'Vida'], ['food', '🍔', 'Fome'], ['water', '💧', 'Sede']].map(([k, i, n]) => `<div class="vrow"><span>${i} ${n}</span><div class="vtrack big"><i class="v-${k}" data-live-w="vit:${k}"></i></div><b>${Math.round(v[k])}%</b></div>`).join('')}
+    <div class="vitbox">${[['hp', '❤️', 'Vida'], ['food', '🍔', 'Fome'], ['water', '💧', 'Sede']].map(([k, i, n]) => `<div class="vrow"><span>${i} ${n}</span><div class="vtrack big"><i class="v-${k}" data-live-w="vit:${k}" style="width:${Math.max(0, Math.min(100, v[k]))}%"></i></div><b>${Math.round(v[k])}%</b></div>`).join('')}
       ${sk ? `<p class="warnbox">${sk.icon} Você está com <b>${sk.name}</b>: a vida vai caindo até tomar <b>${sk.cure}</b>.</p>` : ''}
       ${v.hp < VIT.weakHp ? '<p class="warnbox">😵 Vida baixa: seu salário está 25% menor. Coma, beba e se cuide!</p>' : ''}</div>
     <div class="seg2 caretabs"><button class="${shop === 'mercado' ? 'on' : ''}" data-act="care" data-shop="mercado">🛒 Mercado</button><button class="${shop === 'farmacia' ? 'on' : ''}" data-act="care" data-shop="farmacia">💊 Farmácia</button></div>
