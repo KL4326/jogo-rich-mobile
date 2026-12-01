@@ -2,7 +2,7 @@
 import {
   COURSE_GROUPS, JOB_AREAS, BRANDS, TIERS, OWN_TIERS, TRIP_CATS, TRIPS, LOVE_STAGES, DATES, GIFTS, RING_COST, WEDDINGS,
   SEGMENTS, SEGMENT, STAFF, PRODUCT_TIERS, BUILDERS, builderSlots,
-  EXCLUSIVES, EXCL, LINES,
+  EXCLUSIVES, EXCL, LINES, CARE, SICKNESS, VIT,
   DAY_MS, SECTORS, SECTOR, STOCKS, CRYPTOS, ASSETS, BUSINESSES, COURSES, JOBS, PROPERTIES, GOODS, CARDS, UNLOCKS, TRADE_FEE, LOAN_RATE, LEVEL_BONUS, RENT_NO_HOME,
 } from './data.js';
 import * as G from './game.js';
@@ -65,6 +65,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 
 export function init(ctx) {
   C = ctx;
+  C.openCare = (k) => careModal(k);
   document.addEventListener('click', onClick);
   document.addEventListener('input', (e) => { if (e.target.id === 'pixdesc' && $('#pixcount')) $('#pixcount').textContent = e.target.value.length + '/50'; if (e.target.id === 'amt') updProj(); const k = e.target.dataset && e.target.dataset.vol; if (k) { A.setVol(k, +e.target.value); if (k === 'svol') A.sfx('coin'); } });
   // No PC: rodinha do mouse rola as faixas horizontais
@@ -319,6 +320,8 @@ const handlers = {
   help: () => openHelp(),
   event: (d, el) => { if (d.yes === '1') burst(el); if (modalOpen()) closeModal(); C.answerEvent(d.yes === '1'); },
   hpanel: (d) => homePanel(d.k),
+  care: (d) => careModal(d.shop || 'mercado'),
+  carebuy: (d, el) => { const r = act(() => G.buyCare(C.s, C.mk, d.id), null, el); if (r) { A.sfx('coin'); toast(`${r.it.icon} ${r.it.name}${r.cured ? ` · ${r.cured.icon} ${r.cured.name} curada!` : ''}`, 'ok', false); careModal(ui.careShop); renderTop(); refresh(); } },
   halert: (d) => homePanel(d.k),
   addfriendgo: async () => {
     const inp = $('#friendtag');
@@ -658,6 +661,7 @@ function renderTop() {
       <div class="hudmid">
         <b class="pname"><span class="pst">${G.statusOf(s).icon}</span><span class="pnm">${esc(s.name)}</span></b>
         <div class="xpbar"><i data-live-w="xp"></i><span data-live="xptxt"></span></div>
+        ${hudVitals()}
       </div>
       <button class="sndbtn" data-act="snd">${A.settings().music || A.settings().sfx ? '🔊' : '🔇'}</button>
       <div class="minicard ${c.cls}" data-act="tab" data-tab="perfil" data-sub="cartoes"><span>${c.name}</span></div>
@@ -1479,6 +1483,29 @@ function homeStage() {
     </div>
   </div>`;
 }
+function hudVitals() {
+  const v = G.vit(C.s), sk = v.sick && SICKNESS[v.sick];
+  const b = (k, icon) => `<span class="hv ${v[k] < 25 ? 'low' : ''}">${icon}<i class="vtrack"><i class="v-${k}" data-live-w="vit:${k}"></i></i></span>`;
+  return `<div class="hudvit" data-act="care" data-shop="${sk ? 'farmacia' : 'mercado'}">${b('hp', '❤️')}${b('food', '🍔')}${b('water', '💧')}${sk ? `<em>${sk.icon}</em>` : ''}</div>`;
+}
+function vitalsWidget() {
+  const v = G.vit(C.s), sk = v.sick && SICKNESS[v.sick];
+  const bar = (k, icon) => `<div class="vbar ${v[k] < 25 ? 'low' : ''}"><span>${icon}</span><div class="vtrack"><i class="v-${k}" data-live-w="vit:${k}"></i></div></div>`;
+  return `<div class="hsvital" data-act="care" data-shop="${sk ? 'farmacia' : 'mercado'}">${bar('hp', '❤️')}${bar('food', '🍔')}${bar('water', '💧')}${sk ? `<div class="vsick">${sk.icon} ${sk.name}</div>` : ''}<div class="vcta">🛒 Cuidar</div></div>`;
+}
+function careModal(shop = 'mercado') {
+  const s = C.s, v = G.vit(s), sk = v.sick && SICKNESS[v.sick];
+  ui.careShop = shop;
+  const items = CARE.filter((x) => x.shop === shop);
+  const eff = (it) => [it.food ? `🍔 +${it.food}` : '', it.water ? `💧 +${it.water}` : '', it.hp ? `❤️ +${it.hp}` : '', it.cure ? (it.cure === '*' ? '🩺 cura qualquer doença' : `cura ${SICKNESS[it.cure].name}`) : ''].filter(Boolean).join(' · ');
+  modal(`<h3>${shop === 'mercado' ? '🛒 Mercado' : '💊 Farmácia'}</h3>
+    <div class="vitbox">${[['hp', '❤️', 'Vida'], ['food', '🍔', 'Fome'], ['water', '💧', 'Sede']].map(([k, i, n]) => `<div class="vrow"><span>${i} ${n}</span><div class="vtrack big"><i class="v-${k}" data-live-w="vit:${k}"></i></div><b>${Math.round(v[k])}%</b></div>`).join('')}
+      ${sk ? `<p class="warnbox">${sk.icon} Você está com <b>${sk.name}</b>: a vida vai caindo até tomar <b>${sk.cure}</b>.</p>` : ''}
+      ${v.hp < VIT.weakHp ? '<p class="warnbox">😵 Vida baixa: seu salário está 25% menor. Coma, beba e se cuide!</p>' : ''}</div>
+    <div class="seg2 caretabs"><button class="${shop === 'mercado' ? 'on' : ''}" data-act="care" data-shop="mercado">🛒 Mercado</button><button class="${shop === 'farmacia' ? 'on' : ''}" data-act="care" data-shop="farmacia">💊 Farmácia</button></div>
+    <div class="carelist" data-cardable>${items.map((it) => { const pr = G.carePrice(s, C.mk, it); const need = it.cure && it.cure !== '*' && v.sick === it.cure; return `<div class="careitem ${need ? 'need' : ''}"><span class="cico">${it.icon}</span><div class="grow"><b>${it.name}${need ? ' <em>👈 você precisa</em>' : ''}</b><small>${eff(it)}</small></div><button class="btn sm gold" data-act="carebuy" data-id="${it.id}" data-cost="${pr}"><span>${money(pr)}</span></button></div>`; }).join('')}</div>
+    <p class="muted small">⏳ A fome e a sede caem com o tempo (fora do jogo bem mais devagar, e nunca chegam a matar). Se uma delas zerar, a vida começa a cair. Se a vida zerar, o personagem morre e renasce do zero (mantendo o legado). Os preços acompanham a sua renda.</p>`);
+}
 // painéis dos botões redondos
 function homePanel(k) {
   const s = C.s;
@@ -1512,7 +1539,7 @@ function exclusiveCards(full = false) {
 function riskCard() {
   const s = C.s;
   if (G.isBankrupt(s)) return `<div class="riskcard falido"><b>💀 Falido(a)</b><p>Renda −30% e cartão bloqueado por mais <b data-live="falido"></b>. Pague com dinheiro e reconstrua com cuidado!</p></div>`;
-  if (s.insolvent) return `<div class="riskcard"><b>🚨 Risco de falência!</b><p>Suas dívidas (<b>${money(s.debt + G.ccOwed(s))}</b>) passaram do valor de tudo que você tem. Se não melhorar em <b data-live="insolv"></b>, o banco leiloa seus bens pela metade do preço.</p><small>💡 Venda bens, demita funcionários de empresas no prejuízo ou pague dívidas em Investir → Cartão.</small></div>`;
+  if (s.insolvent) return `<div class="riskcard"><b>🚨 Risco de falência!</b><p>Suas dívidas (<b>${money(s.debt + G.ccOwed(s))}</b>) passaram do valor de tudo que você tem. Se não melhorar em <b data-live="insolv"></b>, o banco leiloa seus bens pela metade do preço.</p><small>💡 Venda bens, demita funcionários de empresas no prejuízo ou pague dívidas em o app 🏦 Banco do celular.</small></div>`;
   return '';
 }
 function invitesCard() {
@@ -1716,14 +1743,14 @@ function vNegocios(head) {
 function vInvestir() {
   const s = C.s;
   const sub = ui.sub.investir;
-  const head = subtabs([['bolsa', '📈', 'Bolsa'], ['cripto', '🪙', 'Cripto'], ['renda', '🐷', 'Poupar'], ['imoveis', '🔑', 'Imóveis'], ['credito', '💳', 'Cartão']]);
+  const head = subtabs([['bolsa', '📈', 'Bolsa'], ['cripto', '🪙', 'Cripto'], ['renda', '🐷', 'Poupar'], ['imoveis', '🔑', 'Imóveis']]);
   const L = G.level(s);
   let body = '';
   if (sub === 'bolsa') body = L < UNLOCKS.bolsa ? lockBox(UNLOCKS.bolsa, 'Bolsa de Valores') : vBolsa(STOCKS, true);
   if (sub === 'cripto') body = L < UNLOCKS.cripto ? lockBox(UNLOCKS.cripto, 'Criptomoedas') : vBolsa(CRYPTOS, false);
   if (sub === 'renda') body = vRenda();
   if (sub === 'imoveis') body = L < UNLOCKS.imoveis ? lockBox(UNLOCKS.imoveis, 'Imóveis') : vImoveis();
-  if (sub === 'credito') body = vCredito();
+  if (sub === 'credito') { ui.sub.investir = 'bolsa'; return vInvestir(); }
   if (sub === 'holding') { ui.sub.investir = 'bolsa'; body = vBolsa(STOCKS, true); }
   const helpKey = { holding: 'companies', bolsa: 'bolsa', cripto: 'cripto', renda: 'renda', imoveis: 'imoveis', credito: 'credito' }[sub];
   return title('📈', 'Investir', helpKey) + head + body;
@@ -2280,6 +2307,7 @@ function liveHTML(key) {
 }
 function liveWidth(key) {
   const s = C.s;
+  if (key.startsWith('vit:')) return G.vit(s)[key.slice(4)] / 100;
   if (key === 'xp') { const L = G.level(s); const a = G.xpForLevel(L), b = G.xpForLevel(L + 1); return (s.xp - a) / (b - a); }
   if (key === 'aff') return s.love ? s.love.aff / 100 : 0;
   if (key === 'year') { const c = G.calendar(); return (Date.now() - c.start) / c.len; }

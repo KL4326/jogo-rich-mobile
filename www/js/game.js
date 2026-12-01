@@ -6,6 +6,7 @@ import {
   CARDS, LEVEL_BONUS, TRADE_FEE, LOAN_RATE, RENT_NO_HOME, ASSETS, CRYPTOS, UNLOCKS, SECTORS,
   SEGMENTS, SEGMENT, STAFF, PRODUCT_TIERS, BRANCH, LINES, BUILDERS, SEG_COURSES, EXCLUSIVES, EXCL,
   OWN_TIERS, TRIPS, REST_BONUS, REST_HOURS, LOVE_STAGES, DATES, GIFTS, REPEAT_PENALTY, RING_COST, WEDDINGS, NAMES_F, NAMES_M,
+  CARE, SICKNESS, VIT,
 } from './data.js';
 
 const SAVE_KEY = 'magnata_save_v1';
@@ -146,7 +147,56 @@ export function buffMult(s, id) {
 
 export function salary(s) {
   const j = JOBS.find((x) => x.id === s.job);
-  return j.salary * (1 + vehicleBonus(s)) * (1 + legendBonus(s)) * (1 + exclBonus(s, 'sal')) * levelMult(s);
+  return j.salary * (1 + vehicleBonus(s)) * (1 + legendBonus(s)) * (1 + exclBonus(s, 'sal')) * levelMult(s) * (vit(s).hp < VIT.weakHp ? VIT.weakMult : 1);
+}
+// ===== Vida, fome e sede =====
+export function vit(s) { if (!s.vit) s.vit = { hp: 100, food: 100, water: 100, sick: null }; return s.vit; }
+// dt em ms. Fora do jogo tudo cai mais devagar e nunca chega a matar.
+export function vitalsTick(s, dt, offline = false) {
+  const v = vit(s), h = dt / 3600_000, k = offline ? VIT.offlineSpeed : 1;
+  const floor = (cur) => (offline ? Math.min(cur, VIT.offlineFloor) : 0);
+  v.food = Math.max(floor(v.food), v.food - (100 / VIT.foodH) * h * k);
+  v.water = Math.max(floor(v.water), v.water - (100 / VIT.waterH) * h * k);
+  let loss = 0;
+  if (v.food <= 0.01) loss += (100 / VIT.starveH) * h;
+  if (v.water <= 0.01) loss += (100 / VIT.starveH) * h;
+  const sk = v.sick && SICKNESS[v.sick];
+  if (sk) loss += (100 / sk.hpH) * h * (insPlan(s, 'saude') ? 0.5 : 1);
+  if (loss) v.hp = Math.max(floor(v.hp), v.hp - loss * k);
+  else if (v.food > 50 && v.water > 50) v.hp = Math.min(100, v.hp + (100 / VIT.regenH) * h * k);
+  return { dead: !offline && v.hp <= 0 };
+}
+export const carePrice = (s, mk, it) => Math.round(Math.max(it.base, Math.max(0, incomeBreakdown(s, mk).inc) * it.k));
+export function buyCare(s, mk, id) {
+  const it = CARE.find((x) => x.id === id); if (!it) return 'Item não encontrado';
+  const v = vit(s);
+  if (it.cure && it.cure !== '*' && v.sick !== it.cure && !it.hp && !it.food && !it.water) return 'Você não precisa disso agora';
+  const e = shop(s, carePrice(s, mk, it)); if (e) return e;
+  if (it.food) v.food = Math.min(100, v.food + it.food);
+  if (it.water) v.water = Math.min(100, v.water + it.water);
+  if (it.hp) v.hp = Math.min(100, v.hp + it.hp);
+  let cured = null;
+  if (it.cure && v.sick && (it.cure === '*' || it.cure === v.sick)) { cured = SICKNESS[v.sick]; v.sick = null; }
+  s.stats.care = (s.stats.care || 0) + 1;
+  return { it, cured };
+}
+// Morreu: renasce à força (perde tudo como no renascimento, mantém o legado e ganha o troféu RIP)
+export function die(s, mk) {
+  const nw = netWorth(s, mk);
+  const gain = rebirthGain(nw);
+  const sold = Object.keys(s.fport || {});
+  const fresh = newStateBase(s.name, s.look, Date.now());
+  for (const k of ['cash', 'debt', 'biz', 'port', 'props', 'goods', 'poup', 'cdb', 'tes', 'cardMax', 'peakNW']) s[k] = fresh[k];
+  s.pgoods = {}; s.companies = []; s.fport = {}; s.ins = {}; s.buffs = [];
+  delete s.corp; delete s.cc; delete s.loans; delete s.courseQ;
+  s.payMode = 'cash';
+  s.legacy = { pts: Math.min(LEGACY.maxPts, legacyPts(s) + gain), n: ((s.legacy || {}).n || 0) + 1, year: calendar().year, best: Math.max(nw, (s.legacy || {}).best || 0) };
+  s.season = { year: calendar().year, start: netWorth(s, mk), base: Math.max((s.season || {}).base || 0, nw) };
+  s.wear = 0;
+  s.adj = { wage: 1, ins: 1, manut: 1 };
+  s.vit = { hp: 100, food: 100, water: 100, sick: null };
+  s.deaths = (s.deaths || 0) + 1;
+  return { gain, nw, sold };
 }
 
 // Renda e gastos por dia de jogo, detalhado
@@ -515,6 +565,8 @@ const sectorsHeld = (s) => new Set(ASSETS.filter((a) => s.port[a.sym] && s.port[
 // Condição que precisa durar um tempo (evita depositar/sacar ou emprestar/quitar no mesmo minuto)
 function heldFor(s, key, ok, mins) { s.held = s.held || {}; if (!ok) { s.held[key] = 0; return false; } s.held[key] = s.held[key] || Date.now(); return Date.now() - s.held[key] >= mins * 60_000; }
 export const ACHIEVEMENTS = [
+  { id: 'rip', icon: '🪦', name: 'R.I.P.', desc: 'Morreu e renasceu (cuide melhor da saúde!)', test: (s) => (s.deaths || 0) >= 1 },
+  { id: 'saudavel', icon: '🥗', name: 'Vida saudável', desc: 'Compre 50 itens no Mercado ou na Farmácia', test: (s) => (s.stats.care || 0) >= 50 },
   { id: 'estudo1', icon: '📘', name: 'De volta aos estudos', desc: 'Conclua seu primeiro curso', test: (s) => s.edu.length >= 1 },
   { id: 'emprego', icon: '💼', name: 'Carteira assinada', desc: 'Troque de emprego', test: (s) => s.job !== (s.startJob || 'entregador') },
   { id: 'empresa1', icon: '🥟', name: 'Primeiro Negócio', desc: 'Abra seu primeiro negócio', test: (s) => bizCount(s) >= 1 },
@@ -655,6 +707,11 @@ function eventPool(s, mk) {
     add(3, { k: 'multa', icon: '🚓', title: 'Multa de trânsito', text: `Chegou uma multa por excesso de velocidade com ${car ? 'seu' : 'sua'} ${road.name}. Pagar com desconto agora?`, pay: R(day * 3), yes: 'Pagar com desconto', no: 'Pagar depois', fx: {}, nofx: { pay: R(day * 5), msg: '🚓 Pagou a multa cheia.' } });
     add(2, { k: 'pneu', icon: '🛞', title: 'Pneu furado', text: `Furou o pneu ${car ? 'do seu' : 'da sua'} ${road.name} no meio do caminho. Guincho e borracharia!`, pay: R(day * 2), yes: 'Pagar', fx: {} });
   }
+  if (!vit(s).sick) {
+    add(2, { k: 'gripe', icon: '🤧', title: 'Você pegou uma gripe', text: 'Espirros, nariz entupido e corpo mole… Sua vida vai caindo até você tomar um Antigripal (Farmácia).', forced: true, yes: 'Vou me cuidar', fx: { sick: 'gripe' } });
+    add(1, { k: 'virose', icon: '🤢', title: 'Virose!', text: 'Aquele lanche de rua não caiu bem… Sua vida cai rápido até você tomar Soro + Probiótico (Farmácia).', forced: true, yes: 'Vou me cuidar', fx: { sick: 'virose' } });
+    add(2, { k: 'enxaqueca', icon: '🤕', title: 'Crise de enxaqueca', text: 'Uma dor de cabeça forte não passa. Sua vida cai devagar até você tomar um Analgésico (Farmácia).', forced: true, yes: 'Vou me cuidar', fx: { sick: 'enxaqueca' } });
+  }
   if (car) add(1, { k: 'roubo_carro', icon: '🚨', title: 'Carro roubado!', text: `Levaram seu ${car.name} durante a noite!`, forced: true, car: car.id, yes: 'Que tristeza…', fx: { loseGood: car.id, msg: `😭 Você perdeu seu ${car.name}.` } });
   add(2, { k: 'hospital', icon: '🏥', title: 'Internação', text: 'Uma virose forte te levou ao hospital por alguns dias.', pay: R(day * 12), yes: 'Pagar o hospital', fx: {} });
   add(1, { k: 'acidente', icon: '🤕', title: 'Acidente', text: 'Você escorregou na escada e quebrou o braço. Tratamento e fisioterapia…', pay: R(day * 9), yes: 'Pagar tratamento', fx: {} });
@@ -744,6 +801,7 @@ function applyFx(s, fx, stake = 0) {
   if (fx.compRaise) { const c = findComp(s, fx.compRaise.id); if (c) c.raise = (c.raise || 0) + fx.compRaise.v; }
   if (fx.compStrike) { const c = findComp(s, fx.compStrike.id); if (c) c.strikeUntil = now + fx.compStrike.mins * MIN; }
   if (fx.xp) addXP(s, fx.xp);
+  if (fx.sick && SICKNESS[fx.sick]) { vit(s).sick = fx.sick; if (!out.msg) out.msg = `${SICKNESS[fx.sick].icon} Você está com ${SICKNESS[fx.sick].name}: compre ${SICKNESS[fx.sick].cure} na Farmácia!`; }
   if (fx.rest) s.rested = Math.max(s.rested || 0, now) + fx.rest * MIN;
   if (fx.tip) out.tip = true;
   return out;

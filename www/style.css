@@ -1712,3 +1712,38 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .bkst small { color: var(--ink2); font-size: 11px; }
 .papps.dock { margin: auto 12px 14px; width: calc(100% - 24px); gap: 8px; padding: 12px 8px; }
 .pgrid + .papps.dock { margin-top: auto; }
+
+/* ===== Fase 3: vida, fome e sede ===== */
+.hsvital { position: absolute; left: 10px; bottom: 12px; z-index: 6; width: 132px; padding: 8px 10px; border-radius: 16px; background: #1d1452aa; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1.5px #ffffff33, 0 6px 14px #0004; display: flex; flex-direction: column; gap: 5px; cursor: pointer; }
+.vbar { display: flex; align-items: center; gap: 6px; }
+.vbar > span { font-size: 13px; width: 16px; text-align: center; }
+.vtrack { flex: 1; height: 9px; border-radius: 6px; background: #0006; overflow: hidden; box-shadow: inset 0 1px 2px #0006; }
+.vtrack.big { height: 12px; background: #e7def7; }
+.vtrack i { display: block; height: 100%; width: 50%; border-radius: 6px; transition: width .6s; }
+.v-hp { background: linear-gradient(180deg, #ff8a9a, #e8384f); }
+.v-food { background: linear-gradient(180deg, #ffd27a, #f09a1a); }
+.v-water { background: linear-gradient(180deg, #8fd8ff, #2a8fe0); }
+.vbar.low > span { animation: pulse 1s infinite; }
+.vsick { font-size: 11px; font-weight: 800; color: #fff; background: #c93a4fcc; border-radius: 8px; padding: 2px 6px; text-align: center; animation: pulse 1.6s infinite; }
+.vcta { font-size: 10.5px; font-weight: 800; color: #fff3b0; text-align: center; }
+.vitbox { background: var(--card2); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.vrow { display: grid; grid-template-columns: 74px 1fr 40px; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+.vrow b { text-align: right; }
+.caretabs { margin-bottom: 10px; }
+.carelist { display: flex; flex-direction: column; gap: 8px; }
+.careitem { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 16px; padding: 8px 10px; box-shadow: 0 3px 0 var(--edge); }
+.careitem.need { box-shadow: inset 0 0 0 2px var(--green), 0 3px 0 var(--edge); }
+.careitem .cico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 26px; background: var(--card2); flex: none; }
+.careitem .grow b { font-size: 14px; } .careitem .grow em { font-style: normal; color: var(--green-d); font-size: 12px; }
+.careitem .grow small { color: var(--ink2); font-weight: 600; font-size: 12px; }
+.careitem .btn.gold { min-width: 0; }
+.pico.mkt { background: linear-gradient(160deg, #3ddc84, #1a944f); }
+.pico.pharma { background: linear-gradient(160deg, #ffffff, #dfe8f5); }
+.celebrate.death { text-align: center; }
+.celebrate.death .rip { font-size: 76px; animation: pop .6s cubic-bezier(.34, 1.6, .55, 1); }
+.hudvit { display: flex; align-items: center; gap: 6px; margin-top: 4px; cursor: pointer; }
+.hudvit .hv { flex: 1; display: flex; align-items: center; gap: 3px; font-size: 11px; }
+.hudvit .vtrack { display: block; flex: 1; height: 7px; }
+.hudvit .vtrack > i { display: block; height: 100%; border-radius: 6px; }
+.hudvit .hv.low { animation: pulse 1s infinite; }
+.hudvit em { font-style: normal; font-size: 14px; animation: pulse 1.4s infinite; }

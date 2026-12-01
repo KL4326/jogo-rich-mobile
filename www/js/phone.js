@@ -111,7 +111,7 @@ const needNet = (t) => `${bar(t)}<div class="pempty">📡<p>Esse app precisa de 
 // ---------- tela inicial ----------
 function home() {
   const n = unread();
-  const apps = [['camera', '📷', 'Câmera', 'cam'], ['galeria', '🖼️', 'Galeria', 'gal'], ['papo', '💬', 'Vapo‑Vapo', 'papo', n], ['vitrine', '✨', 'Instantâneo', 'vit'], ['banco', '🏦', 'Banco', 'bank'], ['loja', '🛍️', 'Loja de Apps', 'store']];
+  const apps = [['camera', '📷', 'Câmera', 'cam'], ['galeria', '🖼️', 'Galeria', 'gal'], ['papo', '💬', 'Vapo‑Vapo', 'papo', n], ['vitrine', '✨', 'Instantâneo', 'vit'], ['banco', '🏦', 'Banco', 'bank'], ['mercado', '🛒', 'Mercado', 'mkt'], ['farmacia', '💊', 'Farmácia', 'pharma'], ['loja', '🛍️', 'Loja de Apps', 'store']];
   const d = new Date();
   const ico = ([a, i, t, c, b]) => `<button class="papp" data-pa="go" data-a="${a}"><span class="pico ${c}">${i}${b ? `<i>${b}</i>` : ''}</span>${t}</button>`;
   return `<div class="pwall"><div class="pbig">${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><small>${cap(d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</small>
@@ -402,6 +402,7 @@ async function act(a, d, b) {
     A.sfx('cash'); toast(`💸 Pix de ${money(v)} enviado para ${esc((C.friends[st.pixTo] || {}).name || '')}!`, 'ok', false); st.bk = 'extrato'; return go('banco', { k: 'extrato' });
   }
   if (a === 'home') return go('home');
+  if (a === 'go' && (d.a === 'mercado' || d.a === 'farmacia')) { close(); return C.openCare && setTimeout(() => C.openCare(d.a), 260); }
   if (a === 'go') { if (a === 'go' && d.a === 'post') st.draftPhoto = d.use ? st.sel : null; return go(d.a, d); }
   if (a === 'cam') { st.cam[d.k] = d.k === 'duo' ? !!+d.v : d.v; return draw(); }
   if (a === 'shoot') {

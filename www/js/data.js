@@ -683,3 +683,28 @@ export const BUILDERS = {
 };
 // Peças de cada produto (na ordem da tela)
 export const builderSlots = (segId, tier) => { const B = BUILDERS[segId]; return Object.keys(B.types[tier].imp).map((id) => ({ id, ...B.lib[id] })); };
+
+// ===== Vida, fome e sede =====
+// Mercado e Farmácia do jogo (sempre abertos). Preço = maior entre o valor base e "k" dias da sua renda.
+export const CARE = [
+  { id: 'pao', shop: 'mercado', icon: '🥖', name: 'Pão na chapa', base: 8, k: 0.3, food: 15 },
+  { id: 'lanche', shop: 'mercado', icon: '🍔', name: 'Lanche', base: 25, k: 0.8, food: 35 },
+  { id: 'pf', shop: 'mercado', icon: '🍛', name: 'Prato feito', base: 40, k: 1.5, food: 60 },
+  { id: 'jantar', shop: 'mercado', icon: '🥩', name: 'Jantar chique', base: 150, k: 4, food: 100, hp: 5 },
+  { id: 'agua', shop: 'mercado', icon: '💧', name: 'Garrafa de água', base: 4, k: 0.2, water: 30 },
+  { id: 'cafe', shop: 'mercado', icon: '☕', name: 'Café', base: 6, k: 0.25, water: 15, food: 5 },
+  { id: 'suco', shop: 'mercado', icon: '🧃', name: 'Suco natural', base: 12, k: 0.6, water: 50, food: 5 },
+  { id: 'refri', shop: 'mercado', icon: '🥤', name: 'Refrigerante 2L', base: 15, k: 0.7, water: 70 },
+  { id: 'vitc', shop: 'farmacia', icon: '🍊', name: 'Vitamina C', base: 20, k: 0.8, hp: 15 },
+  { id: 'analgesico', shop: 'farmacia', icon: '💊', name: 'Analgésico', base: 15, k: 0.6, hp: 10, cure: 'enxaqueca' },
+  { id: 'antigripal', shop: 'farmacia', icon: '🤧', name: 'Antigripal', base: 30, k: 1, hp: 10, cure: 'gripe' },
+  { id: 'soro', shop: 'farmacia', icon: '🧪', name: 'Soro + Probiótico', base: 35, k: 1.2, hp: 10, water: 30, cure: 'virose' },
+  { id: 'consulta', shop: 'farmacia', icon: '🩺', name: 'Consulta médica', base: 300, k: 6, hp: 50, cure: '*' },
+];
+export const SICKNESS = {
+  gripe: { name: 'Gripe', icon: '🤧', hpH: 6, cure: 'Antigripal' },
+  virose: { name: 'Virose', icon: '🤢', hpH: 4, cure: 'Soro + Probiótico' },
+  enxaqueca: { name: 'Enxaqueca', icon: '🤕', hpH: 8, cure: 'Analgésico' },
+};
+// horas para esvaziar cada barra (jogando); fora do jogo cai 4x mais devagar e nunca abaixo de 10
+export const VIT = { foodH: 8, waterH: 5, starveH: 6, regenH: 12, offlineSpeed: 0.25, offlineFloor: 10, weakHp: 30, weakMult: 0.75 };

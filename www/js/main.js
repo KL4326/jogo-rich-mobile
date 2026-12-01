@@ -653,7 +653,28 @@ ctx.rebirth = () => {
   return r;
 };
 
-let lastLevel = 0, lastAchCheck = Date.now();
+let lastLevel = 0, lastAchCheck = Date.now(), lastVitCheck = 0;
+const vitWarned = {};
+// avisos quando fome, sede ou vida ficam baixas (uma vez a cada vez que a barra cruza o limite)
+function vitalsWarn() {
+  const v = G.vit(ctx.s);
+  const chk = (k, val, lim, icon, msg) => { if (val < lim && !vitWarned[k]) { vitWarned[k] = true; notify(icon, msg); UI.toast(`${icon} ${msg}`, 'err'); UI.softRender(); } else if (val >= lim + 10) vitWarned[k] = false; };
+  chk('food', v.food, 20, '🍔', 'Você está com fome! Coma algo no Mercado.');
+  chk('water', v.water, 20, '💧', 'Você está com sede! Beba algo no Mercado.');
+  chk('hp', v.hp, 30, '❤️', 'Sua vida está baixa! Coma, beba e se cuide (Farmácia). Com pouca vida seu salário cai 25%.');
+}
+function death() {
+  const s = ctx.s;
+  const r = G.die(s, mk);
+  for (const id of r.sold) Cloud.setHolder(id, ctx.uid, 0).catch(() => {});
+  notify('🪦', `Você morreu… e renasceu do zero. Manteve o legado${r.gain ? ` e ganhou <b>+${r.gain}</b> pontos` : ''}. Cuide da fome, da sede e da saúde!`);
+  UI.modal(`<div class="celebrate death"><div class="rip">🪦</div><h3>Você morreu…</h3>
+    <p>Fome, sede ou doença levaram a vida do seu personagem. Ele <b>renasceu do zero</b>: dinheiro, negócios, bens e empresas ficaram para trás.</p>
+    <p>✅ Você <b>manteve</b> nível, estudos, visual, amigos, troféus e o <b>legado</b>${r.gain ? ` (+${r.gain} pontos pelo patrimônio de ${money(r.nw)})` : ''}.</p>
+    <p class="muted small">💡 Fique de olho nas barras ❤️ 🍔 💧 na tela inicial e compre comida, bebida e remédios no Mercado e na Farmácia.</p>
+    <button class="btn full" data-act="close">Recomeçar 💪</button></div>`);
+  afterAction(); UI.render(); pushCloud(true).catch(() => {});
+}
 function timersCheck() {
   const s = ctx.s;
   const done = G.checkCourse(s);
@@ -674,6 +695,8 @@ function tick() {
   const dt = Math.min(now - s.last, 5000);
   s.last = now;
   if (dt > 0) G.accrue(s, mk, dt);
+  if (dt > 0 && G.vitalsTick(s, dt).dead) return death();
+  if (now - lastVitCheck > 5000) { lastVitCheck = now; vitalsWarn(); }
   if (mk.update(now)) UI.onMarketTick();
   if (now - lastSeasonCheck > 3000) { lastSeasonCheck = now; seasonCheck(); solvencyCheck(); exclCheck(); }
   if (now - lastAchCheck > 60_000) { lastAchCheck = now; afterAction(); } // conquistas que dependem de tempo
@@ -695,7 +718,7 @@ function tick() {
   if (insPaid) { notify('🛡️', `Mensalidade dos seguros: <b>${money(insPaid)}</b>`); afterAction(); }
   for (const r of G.ccTick(s)) {
     if (r.paid) { notify('💳', `Fatura do cartão de <b>${money(r.paid)}</b> paga automaticamente.`); UI.toast(`💳 Fatura de ${money(r.paid)} paga!`, 'ok'); }
-    else { notify('⚠️', `Faltou dinheiro para a fatura do cartão: <b class="down">${money(r.late)}</b> foi para o rotativo (com juros). Pague em Investir → Cartão.`); UI.toast('⚠️ Fatura sem saldo: parte foi para o rotativo!', 'err'); }
+    else { notify('⚠️', `Faltou dinheiro para a fatura do cartão: <b class="down">${money(r.late)}</b> foi para o rotativo (com juros). Pague no app 🏦 Banco do celular.`); UI.toast('⚠️ Fatura sem saldo: parte foi para o rotativo!', 'err'); }
     afterAction(); UI.softRender();
   }
   for (const ev of G.eventTick(s, mk)) {
@@ -728,6 +751,7 @@ function offlineProgress() {
     G.accrue(s, mk, d, done < full ? 1 : G.OFFLINE.eff);
     left -= d;
   }
+  G.vitalsTick(s, away, true); // fora do jogo: cai devagar e nunca mata
   const nw1 = G.netWorth(s, mk);
   s.last = now;
   mk.update(now);
