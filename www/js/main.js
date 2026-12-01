@@ -383,7 +383,101 @@ const pendingPix = new Set(); // Pix que falharam (ex.: servidor sem cota): tent
 setInterval(() => { for (const id of [...pendingPix]) claimOne(id); }, 120_000);
 function watchPix() {
   if (!ctx.uid) return;
-  Cloud.watchIncoming(ctx.uid, (id, d) => (d && d.kind === 'exoffer' ? offerArrived(id, d) : claimOne(id)));
+  Cloud.watchIncoming(ctx.uid, (id, d) => {
+    if (d && d.kind === 'exoffer') return offerArrived(id, d);
+    if (d && d.kind === 'loanreq') return loanReqArrived(id, d);
+    if (d && (d.kind === 'loanno' || d.kind === 'loanforgive')) return loanNotice(id, d);
+    return claimOne(id);
+  });
+}
+// ===== Bancos dos jogadores =====
+ctx.loanReqs = {};
+const bankComp = (appId) => (ctx.s.companies || []).find((c) => compDocId(c) === appId);
+// atualiza no app público quanto o banco tem para emprestar (só quando muda bastante)
+function publishBank(c) {
+  const a = ctx.apps[compDocId(c)]; if (!a) return;
+  const b = G.bankOf(c);
+  if (a.avail !== undefined && Math.abs((a.avail || 0) - b.capital) < Math.max(1, b.capital * 0.1) && a.rate === b.rate && a.maxLoan === b.maxLoan) return;
+  ctx.saveApp(c, { kind: 'bank', avail: Math.floor(b.capital), rate: b.rate, maxLoan: b.maxLoan }).catch(() => {});
+}
+ctx.publishBank = publishBank;
+function loanReqArrived(id, d) {
+  if (ctx.loanReqs[id]) return;
+  const c = bankComp(d.bank);
+  if (!c) { Cloud.claimPix(id).catch(() => {}); return; }
+  ctx.loanReqs[id] = d;
+  const b = G.bankOf(c);
+  if (b.auto && d.amount <= b.maxLoan && d.amount <= b.capital) return ctx.approveLoan(id, true);
+  notify('🏦', `<b>${esc(d.fromName)}</b> pediu um empréstimo de <b>${money(d.amount)}</b> no seu banco ${esc(c.name)}. Aprove no celular → Loja de Apps → ⚙️ Painel.`);
+  UI.toast(`🏦 ${esc(d.fromName)} pediu ${money(d.amount)} emprestado no seu banco!`, 'gold');
+  if (ctx.phone && ctx.phone.redraw) ctx.phone.redraw();
+}
+ctx.approveLoan = async (id, auto = false) => {
+  const d = ctx.loanReqs[id]; if (!d) return 'Pedido não encontrado';
+  const c = bankComp(d.bank); if (!c) return 'Banco não encontrado';
+  const b = G.bankOf(c);
+  if (d.amount > b.capital) return 'O banco não tem caixa suficiente. Invista mais capital.';
+  try { await Cloud.withTimeout(Cloud.claimPix(id), 10000); } catch (e) { delete ctx.loanReqs[id]; return 'Esse pedido já foi respondido'; }
+  delete ctx.loanReqs[id];
+  b.capital -= d.amount;
+  const x = b.lent[d.from] || (b.lent[d.from] = { name: d.fromName, owed: 0, since: Date.now() });
+  x.owed += d.amount; x.rate = b.rate; x.name = d.fromName;
+  Cloud.sendPix(ctx.uid, c.name, d.from, d.amount, `Empréstimo ${c.name}`.slice(0, 50), { kind: 'loan', bank: d.bank, bankName: c.name, rate: b.rate }).catch(() => {});
+  if (auto) notify('🏦', `Empréstimo de <b>${money(d.amount)}</b> para <b>${esc(d.fromName)}</b> aprovado automaticamente pelo ${esc(c.name)}.`);
+  publishBank(c); afterAction(); pushCloud().catch(() => {});
+  return null;
+};
+ctx.rejectLoan = async (id) => {
+  const d = ctx.loanReqs[id]; if (!d) return;
+  delete ctx.loanReqs[id];
+  Cloud.claimPix(id).catch(() => {});
+  const c = bankComp(d.bank);
+  Cloud.sendPix(ctx.uid, c ? c.name : 'Banco', d.from, 1, 'Empréstimo recusado', { kind: 'loanno', bank: d.bank }).catch(() => {});
+};
+ctx.forgiveLoan = (compId, uid, newOwed) => {
+  const c = (ctx.s.companies || []).find((x) => x.id === compId); if (!c || !c.bank || !c.bank.lent[uid]) return 'Cliente não encontrado';
+  newOwed = Math.max(0, Math.floor(newOwed || 0));
+  const name = c.bank.lent[uid].name;
+  if (newOwed < 1) delete c.bank.lent[uid]; else c.bank.lent[uid].owed = newOwed;
+  Cloud.sendPix(ctx.uid, c.name, uid, 1, newOwed ? 'Proposta de acordo' : 'Dívida perdoada', { kind: 'loanforgive', bank: compDocId(c), owed: newOwed }).catch(() => {});
+  afterAction(); pushCloud().catch(() => {});
+  return { name, newOwed };
+};
+ctx.requestLoan = async (appId, amount) => {
+  const a = ctx.apps[appId]; if (!a) return 'Banco não encontrado';
+  amount = Math.floor(amount);
+  if (!(amount >= 1)) return 'Digite um valor';
+  if (amount > (a.maxLoan || 0)) return `Esse banco empresta no máximo ${money(a.maxLoan || 0)} por pedido`;
+  if (amount > (a.avail || 0)) return 'Esse banco não tem caixa suficiente agora';
+  ctx.s.loanAsk = ctx.s.loanAsk || {};
+  if (Date.now() - (ctx.s.loanAsk[appId] || 0) < 10 * 60_000) return 'Você já pediu a esse banco. Aguarde a resposta (até 10 min para pedir de novo).';
+  try { await Cloud.withTimeout(Cloud.sendPix(ctx.uid, ctx.s.name, a.owner, amount, `Pedido de empréstimo`, { kind: 'loanreq', bank: appId }), 10000); } catch (e) { return 'Não foi possível enviar o pedido agora'; }
+  ctx.s.loanAsk[appId] = Date.now();
+  return null;
+};
+ctx.payBank = (appId, amount) => {
+  const d = (ctx.s.bankDebts || {})[appId]; if (!d) return 'Você não deve a esse banco';
+  amount = Math.min(Math.floor(amount), Math.ceil(d.owed));
+  if (!(amount >= 1)) return 'Digite um valor';
+  if (ctx.s.cash < amount) return 'Dinheiro insuficiente';
+  ctx.s.cash -= amount; d.owed -= amount;
+  Cloud.sendPix(ctx.uid, ctx.s.name, d.owner, amount, `Pagamento ${d.bankName}`.slice(0, 50), { kind: 'loanpay', bank: appId }).catch(() => {});
+  if (d.owed < 1) delete ctx.s.bankDebts[appId];
+  afterAction(); pushCloud().catch(() => {});
+  return null;
+};
+function loanNotice(id, d) {
+  Cloud.claimPix(id).then(() => {
+    if (d.kind === 'loanno') { delete (ctx.s.loanAsk || {})[d.bank]; notify('🏦', `O banco <b>${esc(d.fromName)}</b> recusou seu pedido de empréstimo.`); UI.toast(`🏦 ${esc(d.fromName)} recusou seu empréstimo`, 'err'); }
+    else {
+      const debt = (ctx.s.bankDebts || {})[d.bank];
+      if (debt) { if ((d.owed || 0) < 1) delete ctx.s.bankDebts[d.bank]; else debt.owed = d.owed; }
+      notify('🤝', (d.owed || 0) < 1 ? `O banco <b>${esc(d.fromName)}</b> <b>perdoou</b> sua dívida! 🎉` : `O banco <b>${esc(d.fromName)}</b> fez um acordo: sua dívida agora é <b>${money(d.owed)}</b>.`);
+      UI.toast((d.owed || 0) < 1 ? `🎉 ${esc(d.fromName)} perdoou sua dívida!` : `🤝 Acordo com ${esc(d.fromName)}: dívida agora é ${money(d.owed)}`, 'gold');
+      afterAction(); pushCloud().catch(() => {});
+    }
+    UI.softRender();
+  }).catch(() => {});
 }
 // ===== Loja de Apps =====
 ctx.apps = {}; let appsAt = 0, appsLoading = null;
@@ -495,6 +589,25 @@ async function claimOne(id) {
         UI.toast(`📣 OPA: <b>${esc(t.fromName)}</b> recomprou suas ações! +${money(t.amount)}`, 'gold');
         notify('📣', `<b>${esc(t.fromName)}</b> fez uma OPA e recomprou suas ações (${esc(t.desc || '')}): <b class="up">+${money(t.amount)}</b>.`);
         afterAction(); UI.render(); pushCloud().catch(() => {});
+        pendingPix.delete(id);
+        return;
+      }
+      if (t.kind === 'loan') {
+        ctx.s.bankDebts = ctx.s.bankDebts || {};
+        const dd = ctx.s.bankDebts[t.bank] || (ctx.s.bankDebts[t.bank] = { owner: t.from, bankName: t.bankName || t.fromName, owed: 0, rate: t.rate || 0.2, since: Date.now(), pend: 0 });
+        dd.owed += t.amount; dd.rate = t.rate || dd.rate;
+        delete (ctx.s.loanAsk || {})[t.bank];
+        UI.toast(`🏦 Empréstimo aprovado! +${money(t.amount)} do ${esc(t.bankName || t.fromName)}`, 'gold');
+        notify('🏦', `O banco <b>${esc(t.bankName || t.fromName)}</b> te emprestou <b class="up">${money(t.amount)}</b> com juros de ${t.rate}%/dia. 30% da sua renda vai pagando sozinho até quitar.`);
+        afterAction(); UI.render(); pushCloud().catch(() => {});
+        pendingPix.delete(id);
+        return;
+      }
+      if (t.kind === 'loanpay') {
+        const c = bankComp(t.bank);
+        if (c && c.bank) { ctx.s.cash -= t.amount; c.bank.capital += t.amount; const x = c.bank.lent[t.from]; if (x) { x.owed = Math.max(0, x.owed - t.amount); if (x.owed < 1) delete c.bank.lent[t.from]; } publishBank(c); }
+        notify('🏦', `<b>${esc(t.fromName)}</b> pagou <b class="up">${money(t.amount)}</b> ao seu banco.`);
+        afterAction(); pushCloud().catch(() => {});
         pendingPix.delete(id);
         return;
       }
@@ -735,6 +848,7 @@ function tick() {
   s.last = now;
   if (dt > 0) G.accrue(s, mk, dt);
   if (dt > 0 && G.vitalsTick(s, dt).dead) return death();
+  if (dt > 0) for (const p of G.bankTick(s, mk, dt)) Cloud.sendPix(ctx.uid, s.name, p.owner, p.amount, `Pagamento ${p.bankName}`.slice(0, 50), { kind: 'loanpay', bank: p.bank }).catch(() => {});
   if (now - lastVitCheck > 5000) { lastVitCheck = now; vitalsWarn(); }
   if (mk.update(now)) UI.onMarketTick();
   if (now - lastSeasonCheck > 3000) { lastSeasonCheck = now; seasonCheck(); solvencyCheck(); exclCheck(); }
@@ -791,6 +905,7 @@ function offlineProgress() {
     left -= d;
   }
   G.vitalsTick(s, away, true); // fora do jogo: cai devagar e nunca mata
+  for (const p of G.bankTick(s, mk, counted)) Cloud.sendPix(ctx.uid, s.name, p.owner, p.amount, `Pagamento ${p.bankName}`.slice(0, 50), { kind: 'loanpay', bank: p.bank }).catch(() => {});
   const nw1 = G.netWorth(s, mk);
   s.last = now;
   mk.update(now);

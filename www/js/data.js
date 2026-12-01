@@ -712,7 +712,7 @@ export const VIT = { foodH: 8, waterH: 5, starveH: 6, regenH: 12, offlineSpeed: 
 // ===== Loja de Apps (empresas dos jogadores vendem pelo celular) =====
 // Cada produto tem um tipo e um "tamanho" que define o efeito e o custo de produção.
 // O dono escolhe o preço (nunca abaixo do custo) e recebe o lucro (preço − custo) a cada venda.
-export const APP_SEGS = ['alimentos', 'moda', 'tech', 'farma'];
+export const APP_SEGS = ['alimentos', 'moda', 'tech', 'farma', 'fintech'];
 export const APP_KINDS = {
   alimentos: [
     { id: 'comida', name: 'Comida', icons: ['🍔', '🍕', '🍝', '🍣', '🌮', '🥗', '🍗', '🥪', '🍩', '🍰'], sizes: [{ n: 'Porção pequena', food: 20, cost: 8 }, { n: 'Porção média', food: 45, cost: 20 }, { n: 'Porção grande', food: 80, cost: 45 }, { n: 'Banquete', food: 100, hp: 10, cost: 120 }] },

@@ -158,6 +158,7 @@ function bankLoan() {
     <div class="bkquick">${[0.1, 0.25, 0.5, 1].map((f) => `<button class="pchip" data-pa="bkfill" data-v="${Math.floor(avail * f)}">${f === 1 ? 'Máx' : f * 100 + '%'}</button>`).join('')}</div>
     <div class="bkbtns"><button class="pbtn" data-pa="bkloan" data-k="borrow">Pegar emprestado</button><button class="pbtn ghost" data-pa="bkloan" data-k="repay" ${s.debt > 0 ? '' : 'disabled'}>Pagar dívida</button></div>
     ${s.debt > 0 ? `<button class="pchip wide" data-pa="bkfill" data-v="${Math.ceil(Math.min(s.debt, s.cash))}">Preencher com a dívida toda</button>` : ''}
+    ${Object.keys(s.bankDebts || {}).length ? `<div class="bkbox"><b>🏦 Dívidas com bancos de jogadores</b>${Object.entries(s.bankDebts).map(([id, d]) => `<div class="bkrow" data-pa="openapp" data-id="${id}" style="cursor:pointer"><span>${esc(d.bankName)} · ${d.rate}%/dia</span><b class="down">${money(d.owed)} ›</b></div>`).join('')}<small class="muted">30% da sua renda paga essas dívidas sozinho.</small></div>` : ''}
     <small class="bkfoot">⚠️ Os juros correm sem parar. Use para crescer mais rápido, mas pague logo!</small>`;
 }
 function bankPix() {
@@ -177,7 +178,7 @@ function bankStatement() {
   return `${bankTop('Extrato')}
     ${log.length ? `<div class="bkbox">${log.map((x) => `<div class="bkst"><span>${x.dir === 'in' ? '⬇️' : '⬆️'}</span><div><b>Pix ${x.dir === 'in' ? 'de' : 'para'} ${esc(x.name)}</b><small>${ago(x.t)}${x.desc ? ` · “${esc(x.desc)}”` : ''}</small></div><b class="${x.dir === 'in' ? 'up' : 'down'}">${x.dir === 'in' ? '+' : '-'}${money(x.amount)}</b></div>`).join('')}</div>` : '<div class="pempty">📜<p>Nenhuma movimentação de Pix ainda.</p></div>'}`;
 }
-const APP_ICONS = { alimentos: ['🍔', '🍕', '🥗', '☕', '🍣', '🍩'], moda: ['👗', '👠', '🧥', '🕶️', '👜', '🧢'], tech: ['📱', '💻', '🎧', '🎮', '⌚', '🛰️'], farma: ['💊', '🩺', '🌿', '➕', '🧪', '💉'] };
+const APP_ICONS = { fintech: ['🏦', '💳', '💰', '🪙', '📈', '🔐'], alimentos: ['🍔', '🍕', '🥗', '☕', '🍣', '🍩'], moda: ['👗', '👠', '🧥', '🕶️', '👜', '🧢'], tech: ['📱', '💻', '🎧', '🎮', '⌚', '🛰️'], farma: ['💊', '🩺', '🌿', '➕', '🧪', '💉'] };
 const appsList = () => Object.values(C.apps || {}).filter((a) => a && a.name);
 const installed = () => { const mine = C.uid ? appsList().filter((a) => a.owner === C.uid) : []; const ins = (C.s.myApps || []).map((id) => (C.apps || {})[id]).filter(Boolean); return [...new Map([...mine, ...ins].map((a) => [a.id, a])).values()]; };
 const appTile = (a, big) => `<span class="atile ${big ? 'big' : ''}" style="background:${a.color || '#8f6bff'}">${a.icon || '📱'}</span>`;
@@ -189,16 +190,17 @@ function loja() {
   loadApps(() => app === 'loja');
   const list = appsList().sort((x, y) => (y.products || []).length - (x.products || []).length);
   const myComps = C.myAppComps ? C.myAppComps() : [];
-  const own = myComps.map((c) => { const a = (C.apps || {})[C.appIdOf(c)]; return `<div class="lrow2">${a ? appTile(a) : `<span class="atile" style="background:#ddd">${SEGMENT[c.seg].icon}</span>`}<div class="grow"><b>${esc(a ? a.name : c.name)}</b><small>${a ? `${(a.products || []).length} produto(s) · ${esc(SEGMENT[c.seg].name)}` : `${esc(SEGMENT[c.seg].name)} · ainda sem app`}</small></div>${a ? `<button class="pchip" data-pa="panel" data-c="${c.id}">⚙️ Painel</button>` : `<button class="pbtn sm" data-pa="appedit" data-c="${c.id}">＋ Criar app</button>`}</div>`; }).join('');
+  const own = myComps.map((c) => { const a = (C.apps || {})[C.appIdOf(c)]; return `<div class="lrow2">${a ? appTile(a) : `<span class="atile" style="background:#ddd">${SEGMENT[c.seg].icon}</span>`}<div class="grow"><b>${esc(a ? a.name : c.name)}</b><small>${a ? `${c.seg === 'fintech' ? `🏦 caixa ${money(G.bankOf(c).capital)}` : `${(a.products || []).length} produto(s)`} · ${esc(SEGMENT[c.seg].name)}` : `${esc(SEGMENT[c.seg].name)} · ainda sem app`}</small></div>${a ? `<button class="pchip" data-pa="panel" data-c="${c.id}">⚙️ Painel</button>` : `<button class="pbtn sm" data-pa="appedit" data-c="${c.id}">＋ Criar app</button>`}</div>`; }).join('');
   const ins = new Set(C.s.myApps || []);
   return `${bar('Loja de Apps')}
     ${myComps.length ? `<div class="lsec"><b>🏢 Suas empresas</b>${own}</div>` : ''}
-    <div class="lsec"><b>📲 Apps dos jogadores</b>${list.length ? list.map((a) => `<div class="lrow2" data-pa="openapp" data-id="${a.id}">${appTile(a)}<div class="grow"><b>${esc(a.name)}</b><small>de ${a.owner === C.uid ? 'você' : esc(a.ownerName || '?')} · ${(a.products || []).length} produto(s)</small><small class="muted">${esc((a.desc || '').slice(0, 60))}</small></div>${a.owner === C.uid ? '<span class="pchip">seu</span>' : ins.has(a.id) ? '<span class="pchip">✓ instalado</span>' : `<button class="pchip get" data-pa="install" data-id="${a.id}">Obter</button>`}</div>`).join('') : '<div class="pempty small">📲<p>Nenhum app ainda. Empresas de Alimentos, Moda, Tecnologia e Farmacêutica podem criar o seu!</p></div>'}</div>
+    <div class="lsec"><b>📲 Apps dos jogadores</b>${list.length ? list.map((a) => `<div class="lrow2" data-pa="openapp" data-id="${a.id}">${appTile(a)}<div class="grow"><b>${esc(a.name)}</b><small>de ${a.owner === C.uid ? 'você' : esc(a.ownerName || '?')} · ${a.seg === 'fintech' ? `🏦 banco · ${a.rate || 0}%/dia` : `${(a.products || []).length} produto(s)`}</small><small class="muted">${esc((a.desc || '').slice(0, 60))}</small></div>${a.owner === C.uid ? '<span class="pchip">seu</span>' : ins.has(a.id) ? '<span class="pchip">✓ instalado</span>' : `<button class="pchip get" data-pa="install" data-id="${a.id}">Obter</button>`}</div>`).join('') : '<div class="pempty small">📲<p>Nenhum app ainda. Empresas de Alimentos, Moda, Tecnologia e Farmacêutica podem criar o seu!</p></div>'}</div>
     ${!myComps.length ? '<small class="bkfoot">💡 Tem uma empresa de Alimentos, Moda, Tecnologia ou Farmacêutica? Ela pode ter um app aqui e vender para todos os jogadores.</small>' : ''}`;
 }
 // vitrine de um app
 function appv() {
   const a = (C.apps || {})[st.appId];
+  if (a && a.seg === 'fintech') return bankView(a);
   if (!a) return `${bar('App', 'loja')}<div class="pempty">📲<p>App não encontrado (pode ter sido removido).</p></div>`;
   const mine = a.owner === C.uid;
   const prods = a.products || [];
@@ -224,6 +226,7 @@ function appedit() {
 // painel do dono: produtos e preços
 function panel() {
   const c = (C.s.companies || []).find((x) => x.id === st.comp); if (!c) return `${bar('Painel', 'loja')}<div class="pempty">🏢<p>Empresa não encontrada.</p></div>`;
+  if (c.seg === 'fintech' && (C.apps || {})[C.appIdOf(c)]) return bankPanel(c);
   const a = (C.apps || {})[C.appIdOf(c)]; if (!a) { st.draft = null; return appedit(); }
   const prods = a.products || [];
   return `${bar('Painel do app', 'loja', `<button class="pchip" data-pa="appedit" data-c="${c.id}">✏️</button>`)}
@@ -231,6 +234,39 @@ function panel() {
     <div class="lsec"><b>📦 Produtos</b>${prods.length ? prods.map((p) => { const sz = G.appSize(a.seg, p.kind, p.size); return `<div class="pprod"><span class="aico">${p.icon}</span><div class="grow"><b>${esc(p.name)}</b><small>${G.appEffectText(sz)}</small><small class="muted">Custo ${money(sz ? sz.cost : 0)} · lucro por venda <b class="up">${money(Math.max(0, p.price - (sz ? sz.cost : 0)))}</b></small></div><div class="ppbox"><input type="number" inputmode="numeric" min="${sz ? sz.cost : 1}" value="${p.price}" id="pp_${p.id}"><button class="pchip" data-pa="setpp" data-c="${c.id}" data-p="${p.id}">💲</button><button class="pchip danger" data-pa="rmpp" data-c="${c.id}" data-p="${p.id}">🗑️</button></div></div>`; }).join('') : '<div class="pempty small">📦<p>Nenhum produto ainda.</p></div>'}</div>
     ${prods.length < APP_MAX_PRODUCTS ? `<button class="pbtn wide" data-pa="newprod" data-c="${c.id}">＋ Novo produto</button>` : ''}
     <small class="bkfoot">Você define o preço (nunca abaixo do custo de produção). A cada venda o lucro cai na sua conta pelo Pix.</small>`;
+}
+// ----- banco de jogador: vitrine para clientes -----
+function bankView(a) {
+  const mine = a.owner === C.uid;
+  const d = (C.s.bankDebts || {})[a.id];
+  const asked = Date.now() - ((C.s.loanAsk || {})[a.id] || 0) < 10 * 60_000;
+  return `<div class="apphead" style="background:${a.color || '#2a6bff'}"><button data-pa="go" data-a="home">‹</button>${appTile(a, true)}<div><b>${esc(a.name)}</b><small>banco de ${mine ? 'você' : esc(a.ownerName || '?')}</small></div>${mine ? `<button class="pchip" data-pa="panel" data-c="${a.comp}">⚙️</button>` : ''}</div>
+    ${a.desc ? `<p class="appdesc">${esc(a.desc)}</p>` : ''}
+    <div class="bkbox" style="margin-top:12px"><div class="bkrow"><span>Juros</span><b>${a.rate || 0}% ao dia</b></div><div class="bkrow"><span>Empresta até</span><b>${money(a.maxLoan || 0)} por pedido</b></div><div class="bkrow"><span>Dinheiro disponível</span><b class="up">${money(a.avail || 0)}</b></div></div>
+    ${d ? `<div class="bkbox"><div class="bkrow"><b>Sua dívida aqui</b><b class="down">${money(d.owed)}</b></div><small class="muted">30% da sua renda vai pagando sozinho. Você também pode adiantar:</small>
+      <label class="bkin" style="margin:0"><input id="lpamt" type="number" inputmode="numeric" min="1" placeholder="Valor"></label><div class="bkbtns"><button class="pbtn" data-pa="lpay" data-id="${a.id}">Pagar</button><button class="pbtn ghost" data-pa="lpayall" data-id="${a.id}" data-v="${Math.ceil(Math.min(d.owed, C.s.cash))}">Quitar ${money(Math.min(d.owed, C.s.cash))}</button></div></div>` : ''}
+    ${mine ? '<small class="bkfoot">Esse é o seu banco. Gerencie no ⚙️ Painel.</small>' : asked ? '<div class="bkwarn">⏳ Pedido enviado! O dono do banco precisa aprovar (ou o banco aprova sozinho, se estiver no automático).</div>'
+      : `<div class="bkbox"><b>Pedir empréstimo</b><label class="bkin" style="margin:0"><input id="lramt" type="number" inputmode="numeric" min="1" max="${a.maxLoan || 0}" placeholder="Valor (até ${money(Math.min(a.maxLoan || 0, a.avail || 0))})"></label><button class="pbtn" data-pa="lreq" data-id="${a.id}">🏦 Pedir empréstimo</button><small class="muted">Os juros correm a cada minuto do jogo e 30% da sua renda vai pagando sozinho até quitar. Dívida alta pesa no seu patrimônio!</small></div>`}`;
+}
+// ----- banco de jogador: painel do dono -----
+function bankPanel(c) {
+  const a = (C.apps || {})[C.appIdOf(c)];
+  const b = G.bankOf(c);
+  const reqs = Object.entries(C.loanReqs || {}).filter(([, r]) => r.bank === a.id);
+  const lent = Object.entries(b.lent || {});
+  return `${bar('Painel do banco', 'loja', `<button class="pchip" data-pa="appedit" data-c="${c.id}">✏️</button>`)}
+    <div class="apreview row">${appTile(a, true)}<div><b>${esc(a.name)}</b><small>${lent.length} cliente(s) · emprestado ${money(G.bankLentTotal(c))}</small></div></div>
+    <div class="lsec"><b>📥 Pedidos de empréstimo</b>${reqs.length ? reqs.map(([id, r]) => `<div class="lrow2"><span class="atile" style="background:#e8f0ff">🙋</span><div class="grow"><b>${esc(r.fromName)}</b><small>quer ${money(r.amount)}</small></div><button class="pchip get" data-pa="lok" data-id="${id}">Aprovar</button><button class="pchip danger" data-pa="lno" data-id="${id}">Recusar</button></div>`).join('') : '<small class="muted">Nenhum pedido agora.</small>'}</div>
+    <div class="bkbox"><div class="bkrow"><b>💰 Caixa do banco</b><b class="up">${money(b.capital)}</b></div><small class="muted">É o dinheiro que o banco pode emprestar. Invista do seu saldo (${money(C.s.cash)}) ou retire o que não está emprestado.</small>
+      <label class="bkin" style="margin:0"><input id="bcamt" type="number" inputmode="numeric" min="1" placeholder="Valor"></label><div class="bkbtns"><button class="pbtn" data-pa="bkdep" data-c="${c.id}">Investir</button><button class="pbtn ghost" data-pa="bkwd" data-c="${c.id}">Retirar</button></div></div>
+    <div class="bkbox"><b>📋 Condições</b>
+      <label class="bkin" style="margin:0"><span>Juros (% ao dia · de ${G.PBANK.minRate} a ${G.PBANK.maxRate})</span><input id="bcrate" type="number" step="0.01" min="${G.PBANK.minRate}" max="${G.PBANK.maxRate}" value="${b.rate}"></label>
+      <label class="bkin" style="margin:0"><span>Máximo por pedido (R$)</span><input id="bcmax" type="number" inputmode="numeric" min="1" value="${b.maxLoan}"></label>
+      <button class="pbtn" data-pa="bkcond" data-c="${c.id}">Salvar condições</button>
+      <button class="pchip wide ${b.auto ? 'get' : ''}" style="margin:0" data-pa="bkauto" data-c="${c.id}">${b.auto ? '✅ Aprovação automática LIGADA' : '⬜ Aprovação automática desligada'}</button>
+      <small class="muted">Com o automático ligado, pedidos dentro do limite são aprovados sozinhos (enquanto você estiver com o jogo aberto). O Banco Central cobra ${(0.12).toFixed(2)}%/dia, para comparar.</small></div>
+    <div class="lsec"><b>👥 Clientes devendo</b>${lent.length ? lent.map(([uid, x]) => `<div class="pprod"><span class="aico">👤</span><div class="grow"><b>${esc(x.name)}</b><small>Deve <b class="down">${money(x.owed)}</b> · ${x.rate}%/dia</small></div><div class="ppbox"><input type="number" inputmode="numeric" min="0" placeholder="novo valor" id="ld_${uid}"><button class="pchip" data-pa="ldeal" data-c="${c.id}" data-u="${uid}">🤝 Acordo</button><button class="pchip danger" data-pa="lforgive" data-c="${c.id}" data-u="${uid}">Perdoar</button></div></div>`).join('') : '<small class="muted">Ninguém deve ao seu banco.</small>'}</div>
+    <small class="bkfoot">O dinheiro que os clientes pagam volta para o caixa do banco, com os juros. "Acordo" troca a dívida por um valor menor para o cliente limpar o nome; "Perdoar" zera.</small>`;
 }
 function newprod() {
   const c = (C.s.companies || []).find((x) => x.id === st.comp); if (!c) return panel();
@@ -463,6 +499,7 @@ async function act(a, d, b) {
     const e = await C.saveApp(c, { name: dr.name.trim().slice(0, 20), desc: (dr.desc || '').trim().slice(0, 80), icon: dr.icon, color: dr.color });
     b.disabled = false;
     if (e) return toast('⚠️ ' + e, 'err');
+    if (c.seg === 'fintech') C.publishBank(c);
     toast('🚀 App publicado na Loja!', 'gold'); st.draft = null; return go('panel');
   }
   if (a === 'newprod') { st.comp = d.c; st.np = null; return go('newprod'); }
@@ -489,6 +526,37 @@ async function act(a, d, b) {
     const e = await C.saveApp(c, { products: prods });
     if (e) return toast('⚠️ ' + e, 'err');
     toast(a === 'rmpp' ? '🗑️ Produto removido' : '💲 Preço atualizado', 'ok'); return draw();
+  }
+  if (a === 'lreq') {
+    const v = parseFloat(($('#lramt') || {}).value);
+    b.disabled = true; const e = await C.requestLoan(d.id, v); b.disabled = false;
+    if (e) return toast('⚠️ ' + e, 'err');
+    toast('🏦 Pedido enviado ao banco!', 'ok'); return draw();
+  }
+  if (a === 'lpay' || a === 'lpayall') { const v = a === 'lpayall' ? +d.v : parseFloat(($('#lpamt') || {}).value); const e = C.payBank(d.id, v); if (e) return toast('⚠️ ' + e, 'err'); A.sfx('cash'); toast('✅ Pagamento enviado ao banco', 'ok'); return draw(); }
+  if (a === 'bkdep' || a === 'bkwd') {
+    const v = parseFloat(($('#bcamt') || {}).value);
+    const e = a === 'bkdep' ? G.bankDeposit(s, d.c, v) : G.bankWithdraw(s, d.c, v);
+    if (e) return toast('⚠️ ' + e, 'err');
+    A.sfx('cash'); toast(a === 'bkdep' ? '💰 Capital investido no banco' : '💸 Dinheiro retirado do banco', 'ok'); C.afterAction(); C.publishBank((s.companies || []).find((x) => x.id === d.c)); return draw();
+  }
+  if (a === 'bkcond') {
+    const c = (s.companies || []).find((x) => x.id === d.c); const bk = G.bankOf(c);
+    const r = parseFloat(($('#bcrate') || {}).value), m = Math.floor(parseFloat(($('#bcmax') || {}).value));
+    if (!(r >= G.PBANK.minRate && r <= G.PBANK.maxRate)) return toast(`⚠️ Juros entre ${G.PBANK.minRate} e ${G.PBANK.maxRate}% ao dia`, 'err');
+    if (!(m >= 1)) return toast('⚠️ Limite inválido', 'err');
+    bk.rate = Math.round(r * 100) / 100; bk.maxLoan = m; C.afterAction(); C.publishBank(c);
+    toast('📋 Condições atualizadas (valem para os próximos empréstimos)', 'ok'); return draw();
+  }
+  if (a === 'bkauto') { const c = (s.companies || []).find((x) => x.id === d.c); const bk = G.bankOf(c); bk.auto = !bk.auto; C.afterAction(); return draw(); }
+  if (a === 'lok') { b.disabled = true; const e = await C.approveLoan(d.id); if (e) { b.disabled = false; return toast('⚠️ ' + e, 'err'); } A.sfx('cash'); toast('✅ Empréstimo liberado!', 'ok'); return draw(); }
+  if (a === 'lno') { await C.rejectLoan(d.id); toast('Pedido recusado', 'ok'); return draw(); }
+  if (a === 'lforgive' || a === 'ldeal') {
+    const v = a === 'lforgive' ? 0 : parseFloat(($(`#ld_${d.u}`) || {}).value);
+    if (a === 'ldeal' && !(v >= 1)) return toast('⚠️ Digite o novo valor da dívida', 'err');
+    if (a === 'lforgive' && !confirm('Perdoar toda a dívida desse cliente?')) return;
+    const r = C.forgiveLoan(d.c, d.u, v); if (typeof r === 'string') return toast('⚠️ ' + r, 'err');
+    toast(r.newOwed ? `🤝 Acordo enviado: ${esc(r.name)} agora deve ${money(r.newOwed)}` : `🕊️ Dívida de ${esc(r.name)} perdoada`, 'ok'); return draw();
   }
   if (a === 'buyapp') {
     const r = C.buyApp(d.id, d.p);
@@ -576,3 +644,5 @@ function trimMine() {
     mine.slice(MAX_POSTS).forEach((p) => Cloud.deletePost(p.id).catch(() => {}));
   }, 1500);
 }
+// redesenha a tela atual (ex.: chegou um pedido de empréstimo enquanto o painel está aberto)
+export function redraw() { if (el && !document.activeElement?.matches?.('.pscreen input')) draw(); }

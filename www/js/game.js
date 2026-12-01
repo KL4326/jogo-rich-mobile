@@ -180,6 +180,43 @@ export function buyCare(s, mk, id) {
   s.stats.care = (s.stats.care || 0) + 1;
   return { it, cured };
 }
+// ===== Bancos dos jogadores =====
+// Taxa em % por dia do jogo (1 dia = 1 min). O devedor paga sozinho 30% da renda até quitar.
+export const PBANK = { minRate: 0.02, maxRate: 0.5, defRate: 0.2, autoShare: 0.3, sendEvery: 5 * 60_000 };
+export function bankOf(c) { if (!c.bank) c.bank = { capital: 0, lent: {}, auto: false, rate: PBANK.defRate, maxLoan: 100000 }; return c.bank; }
+export const bankLentTotal = (c) => Object.values((c.bank || {}).lent || {}).reduce((t, x) => t + (x.owed || 0), 0);
+export const pDebtTotal = (s) => Object.values(s.bankDebts || {}).reduce((t, d) => t + (d.owed || 0), 0);
+export function bankDeposit(s, id, amt) {
+  const c = findComp(s, id); if (!c || c.seg !== 'fintech') return 'Banco não encontrado';
+  amt = Math.floor(amt); if (!(amt >= 1)) return 'Valor inválido';
+  if (s.cash < amt) return 'Dinheiro insuficiente';
+  s.cash -= amt; bankOf(c).capital += amt;
+  return null;
+}
+export function bankWithdraw(s, id, amt) {
+  const c = findComp(s, id); if (!c || !c.bank) return 'Banco não encontrado';
+  amt = Math.floor(amt); if (!(amt >= 1)) return 'Valor inválido';
+  if (c.bank.capital < amt) return 'O banco não tem esse valor em caixa (parte está emprestada)';
+  c.bank.capital -= amt; s.cash += amt;
+  return null;
+}
+// Juros correndo e pagamento automático do devedor. Retorna os pagamentos a enviar por Pix.
+export function bankTick(s, mk, dt) {
+  const days = dt / 60_000, out = [];
+  for (const c of s.companies || []) if (c.bank) for (const x of Object.values(c.bank.lent)) x.owed *= Math.pow(1 + x.rate / 100, days);
+  const debts = Object.entries(s.bankDebts || {});
+  if (!debts.length) return out;
+  const net = Math.max(0, incomeBreakdown(s, mk).net);
+  let budget = Math.min(Math.max(0, s.cash), net * PBANK.autoShare * days);
+  for (const [id, d] of debts) {
+    d.owed *= Math.pow(1 + d.rate / 100, days);
+    const pay = Math.min(d.owed, budget);
+    if (pay > 0) { budget -= pay; s.cash -= pay; d.owed -= pay; d.pend = (d.pend || 0) + pay; }
+    if (d.pend >= 1 && (d.owed < 1 || Date.now() - (d.lastSend || 0) > PBANK.sendEvery)) { out.push({ bank: id, owner: d.owner, amount: Math.floor(d.pend), bankName: d.bankName }); d.pend -= Math.floor(d.pend); d.lastSend = Date.now(); }
+    if (d.owed < 1 && (d.pend || 0) < 1) delete s.bankDebts[id];
+  }
+  return out;
+}
 // ===== Loja de Apps =====
 export const appKind = (seg, kind) => (APP_KINDS[seg] || []).find((k) => k.id === kind);
 export const appSize = (seg, kind, size) => { const k = appKind(seg, kind); return k ? k.sizes[size] : null; };
@@ -271,7 +308,8 @@ export function netWorth(s, mk) {
   v += allOwned(s).reduce((t, g) => t + g.cost * sellRate(g), 0);
   v += (s.companies || []).reduce((t, c) => t + c.invested * 0.6 * (1 - c.float), 0);
   v += exclOwned(s).reduce((t, x) => t + x.cost, 0); // exclusivos valem o preço cheio (são raros)
-  return v - s.debt - ccOwed(s);
+  v += (s.companies || []).reduce((t, c) => t + (c.bank ? c.bank.capital + bankLentTotal(c) : 0), 0); // banco: caixa + o que tem a receber
+  return v - s.debt - ccOwed(s) - pDebtTotal(s);
 }
 export const sellRate = (g) => (g.cat === 'veiculos' || g.cat === 'ceumar' ? 0.6 : g.cat === 'moradia' ? 0.9 : 0.75);
 
