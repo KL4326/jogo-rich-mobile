@@ -13,6 +13,19 @@ const FILTERS = [['', 'Normal'], ['quente', 'Quente'], ['pb', 'P&B'], ['vintage'
 let C, el = null, app = 'home';
 const st = { chats: [], msgs: [], feed: null, chat: null, cam: { place: null, duo: true, f: '' }, share: null, offChats: null, offFeed: null, offMsgs: null };
 const $ = (q) => el && el.querySelector(q);
+const MULT = { k: 1e3, mil: 1e3, mi: 1e6, milhao: 1e6, milhoes: 1e6, bi: 1e9, bilhao: 1e9, bilhoes: 1e9, tri: 1e12, trilhao: 1e12, trilhoes: 1e12, quatri: 1e15, quatrilhao: 1e15, quatrilhoes: 1e15, quint: 1e18, quinti: 1e18 };
+// Lê valores digitados do jeito brasileiro: "4.000.000.000.000", "4 tri", "2,5 bi", "300mil"
+export function parseMoney(t) {
+  let x = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/r\$|\s/g, '');
+  const m = x.match(/^([\d.,]+)([a-z]*)$/); if (!m) return NaN;
+  let num = m[1]; const suf = m[2];
+  if (suf && /^\d+\.\d{1,2}$/.test(num)) { /* "2.5 tri" = 2,5 */ }
+  else num = num.replace(/\./g, '').replace(',', '.'); // pontos de milhar fora, vírgula vira decimal
+  const v = parseFloat(num); if (!isFinite(v)) return NaN;
+  if (suf && !(suf in MULT)) return NaN;
+  return v * (suf ? MULT[suf] : 1);
+}
+const amt = (sel) => parseMoney(($(sel) || {}).value);
 const online = () => C.cloud && C.uid;
 
 // ---------- fundo: escuta só a lista de conversas (para o aviso de mensagem nova) ----------
@@ -58,7 +71,7 @@ export function open(ctx, start = 'home', data = {}) {
     el.innerHTML = `<div class="pback" data-pa="close"></div><div class="pframe"><div class="pnotch"></div><div class="pstatus"><b class="pclock"></b><span>📶 🔋</span></div><div class="pscreen"></div><div class="pnav"><button data-pa="home" aria-label="Início">⌂ Início</button><button class="pexit" data-pa="close">🎮 Voltar ao jogo</button></div></div>`;
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-enter]')) { e.preventDefault(); act(e.target.dataset.enter, e.target.dataset); } });
-    el.addEventListener('input', (e) => { const c = e.target.dataset.count; if (c) $(c).textContent = `${e.target.value.length}/${e.target.maxLength}`; });
+    el.addEventListener('input', (e) => { if (e.target.dataset.money !== undefined) { const pv = el.querySelector(`.mprev[data-for="${e.target.id}"]`); const v = parseMoney(e.target.value); if (pv) { pv.textContent = e.target.value ? (isFinite(v) && v > 0 ? `= ${money(v)}` : '⚠️ valor não entendido') : ''; pv.classList.toggle('bad', !(isFinite(v) && v > 0)); } } const c = e.target.dataset.count; if (c) $(c).textContent = `${e.target.value.length}/${e.target.maxLength}`; });
     document.body.appendChild(el);
     document.addEventListener('keydown', onEsc);
     // Botão "voltar" do Android/navegador fecha o celular em vez de sair do jogo
@@ -180,14 +193,14 @@ function rotBox(s) {
   return `<div class="bkbox rot"><div class="bkrow"><b>🔁 Rotativo (dívida do cartão)</b><b class="down">${money(s.rot)}</b></div>
     <small class="muted">É o que ficou sem pagar quando a fatura fechou (ou uma despesa obrigatória sem saldo na conta). Cresce ${(LOAN_RATE * 100).toFixed(2)}% ao dia, cerca de ${money(s.rot * LOAN_RATE)} por dia agora, e ocupa o limite do seu cartão.</small>
     ${whyList(s, ['rot', 'forced'])}
-    <label class="bkin" style="margin:0"><input id="rotamt" type="number" inputmode="numeric" min="1" placeholder="Valor"></label>
+    <label class="bkin" style="margin:0"><input id="rotamt" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="Valor"><small class="mprev" data-for="rotamt"></small></label>
     <div class="bkbtns"><button class="pbtn" data-pa="rotpay">Pagar</button><button class="pbtn ghost" data-pa="rotpay" data-all="1">Quitar ${money(Math.min(s.rot, s.cash))}</button></div></div>`;
 }
 function bankLoan() {
   const s = C.s, c = G.card(s), avail = Math.max(0, c.limit - s.debt - (s.rot || 0));
   return `${bankTop('Empréstimo')}
     <div class="bkbox"><div class="bkrow"><span>Você deve</span><b class="${s.debt > 0 ? 'down' : ''}">${money(s.debt)}</b></div><div class="bkrow"><span>Juros</span><b>${(LOAN_RATE * 100).toFixed(2)}% ao dia</b></div><div class="bkrow"><span>Pode pegar até</span><b class="up">${money(avail)}</b></div></div>
-    <label class="bkin"><span>Valor (R$)</span><input id="bkamt" type="number" inputmode="numeric" min="1" placeholder="0"></label>
+    <label class="bkin"><span>Valor (R$)</span><input id="bkamt" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"><small class="mprev" data-for="bkamt"></small></label>
     <div class="bkquick">${[0.1, 0.25, 0.5, 1].map((f) => `<button class="pchip" data-pa="bkfill" data-v="${Math.floor(avail * f)}">${f === 1 ? 'Máx' : f * 100 + '%'}</button>`).join('')}</div>
     <div class="bkbtns"><button class="pbtn" data-pa="bkloan" data-k="borrow">Pegar emprestado</button><button class="pbtn ghost" data-pa="bkloan" data-k="repay" ${s.debt > 0 ? '' : 'disabled'}>Pagar dívida</button></div>
     ${s.debt > 0 ? `<button class="pchip wide" data-pa="bkfill" data-v="${Math.ceil(Math.min(s.debt, s.cash))}">Preencher com a dívida toda</button>` : ''}
@@ -202,7 +215,7 @@ function bankPix() {
   return `${bankTop('Pix')}
     <div class="bkhero mini"><span>Saldo</span><b>${money(s.cash)}</b></div>
     ${fr.length ? `<div class="bkfr">${fr.map(([u, p]) => `<button class="${st.pixTo === u ? 'on' : ''}" data-pa="bkto" data-u="${u}">${avatarSVG(p.look, { size: 52 })}<b>${esc(p.name)}</b></button>`).join('')}</div>` : '<div class="pempty">👥<p>Adicione amigos pela tag (aba Ranking) para mandar Pix.</p></div>'}
-    <label class="bkin"><span>Valor (R$)</span><input id="bkamt" type="number" inputmode="numeric" min="1" placeholder="0"></label>
+    <label class="bkin"><span>Valor (R$)</span><input id="bkamt" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"><small class="mprev" data-for="bkamt"></small></label>
     <label class="bkin"><span>Mensagem (opcional)</span><input id="bkdesc" maxlength="50" placeholder="ex.: Pra ajudar no carro 🚗"></label>
     <button class="pbtn wide" data-pa="bkpix" ${fr.length ? '' : 'disabled'}>💸 Enviar Pix</button>
     <small class="bkfoot">O Pix cai na hora e não tem como desfazer.</small>`;
@@ -279,14 +292,14 @@ function bankView(a) {
     ${a.desc ? `<p class="appdesc">${esc(a.desc)}</p>` : ''}
     <div class="bkbox" style="margin-top:12px"><div class="bkrow"><span>Juros</span><b>${a.rate || 0}% ao dia</b></div><div class="bkrow"><span>Empresta até</span><b>${money(a.maxLoan || 0)} por pedido</b></div><div class="bkrow"><span>Dinheiro disponível</span><b class="up">${money(a.avail || 0)}</b></div></div>
     ${d ? `<div class="bkbox"><div class="bkrow"><b>Sua dívida aqui</b><b class="down">${money(d.owed)}</b></div><small class="muted">30% da sua renda vai pagando sozinho. Você também pode adiantar:</small>
-      <label class="bkin" style="margin:0"><input id="lpamt" type="number" inputmode="numeric" min="1" placeholder="Valor"></label><div class="bkbtns"><button class="pbtn" data-pa="lpay" data-id="${a.id}">Pagar</button><button class="pbtn ghost" data-pa="lpayall" data-id="${a.id}" data-v="${Math.ceil(Math.min(d.owed, C.s.cash))}">Quitar ${money(Math.min(d.owed, C.s.cash))}</button></div></div>` : ''}
+      <label class="bkin" style="margin:0"><input id="lpamt" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="Valor"><small class="mprev" data-for="lpamt"></small></label><div class="bkbtns"><button class="pbtn" data-pa="lpay" data-id="${a.id}">Pagar</button><button class="pbtn ghost" data-pa="lpayall" data-id="${a.id}" data-v="${Math.ceil(Math.min(d.owed, C.s.cash))}">Quitar ${money(Math.min(d.owed, C.s.cash))}</button></div></div>` : ''}
     ${Object.entries(C.s.extCards || {}).filter(([, k]) => k.bank === a.id).map(([id, k]) => `<div class="bkbox"><div class="bkcc"><div class="ccard pcc" style="background:linear-gradient(135deg, ${k.color || '#2a6bff'}, #111)"><div class="cc-top"><span class="cc-bank">${esc(k.bankName)}</span><span class="cc-tier">${esc(k.name)}</span></div><div class="chip"></div><div class="cc-num">•••• •••• •••• ${String(id.length * 977).slice(-4)}</div><div class="cc-bottom"><span>${esc(C.s.name.toUpperCase())}</span><span>💳</span></div></div></div>
       <div class="bkrow"><span>Limite</span><b>${money(k.limit)}</b></div><div class="bkrow"><span>Disponível</span><b class="up">${money(G.extAvail(C.s, id))}</b></div><div class="bkrow"><span>Fatura aberta</span><b>${money(k.used)}</b></div>
       <small class="muted">A fatura fecha a cada 30 min e é paga sozinha. O que faltar vira dívida com ${k.rate}%/dia de juros. Use este cartão em "Pagar com" nas compras.</small>
       <button class="pbtn" data-pa="extpay" data-id="${id}" ${k.used >= 1 ? '' : 'disabled'}>Pagar fatura agora</button></div>`).join('')}
     ${(a.cards || []).length && !mine ? `<small class="bkfoot">💳 Este banco tem cartões: ${(a.cards || []).map((t) => esc(t.name)).join(', ')}. O dono libera para os clientes que escolher.</small>` : ''}
     ${mine ? '<small class="bkfoot">Esse é o seu banco. Gerencie no ⚙️ Painel.</small>' : asked ? '<div class="bkwarn">⏳ Pedido enviado! O dono do banco precisa aprovar (ou o banco aprova sozinho, se estiver no automático).</div>'
-      : `<div class="bkbox"><b>Pedir empréstimo</b><label class="bkin" style="margin:0"><input id="lramt" type="number" inputmode="numeric" min="1" max="${a.maxLoan || 0}" placeholder="Valor (até ${money(Math.min(a.maxLoan || 0, a.avail || 0))})"></label><button class="pbtn" data-pa="lreq" data-id="${a.id}">🏦 Pedir empréstimo</button><small class="muted">Os juros correm a cada minuto do jogo e 30% da sua renda vai pagando sozinho até quitar. Dívida alta pesa no seu patrimônio!</small></div>`}`;
+      : `<div class="bkbox"><b>Pedir empréstimo</b><label class="bkin" style="margin:0"><input id="lramt" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="Valor (até ${money(Math.min(a.maxLoan || 0, a.avail || 0))})"><small class="mprev" data-for="lramt"></small></label><button class="pbtn" data-pa="lreq" data-id="${a.id}">🏦 Pedir empréstimo</button><small class="muted">Os juros correm a cada minuto do jogo e 30% da sua renda vai pagando sozinho até quitar. Dívida alta pesa no seu patrimônio!</small></div>`}`;
 }
 // ----- cartões do banco (painel do dono) -----
 function bankCardsSection(c, a) {
@@ -318,7 +331,7 @@ function bankPanel(c) {
     <div class="apreview row">${appTile(a, true)}<div><b>${esc(a.name)}</b><small>${lent.length} cliente(s) · emprestado ${money(G.bankLentTotal(c))}</small></div></div>
     <div class="lsec"><b>📥 Pedidos de empréstimo</b>${reqs.length ? reqs.map(([id, r]) => `<div class="lrow2"><span class="atile" style="background:#e8f0ff">🙋</span><div class="grow"><b>${esc(r.fromName)}</b><small>quer ${money(r.amount)}</small></div><button class="pchip get" data-pa="lok" data-id="${id}">Aprovar</button><button class="pchip danger" data-pa="lno" data-id="${id}">Recusar</button></div>`).join('') : '<small class="muted">Nenhum pedido agora.</small>'}</div>
     <div class="bkbox"><div class="bkrow"><b>💰 Caixa do banco</b><b class="up">${money(b.capital)}</b></div><small class="muted">É o dinheiro que o banco pode emprestar. Invista do seu saldo (${money(C.s.cash)}) ou retire o que não está emprestado.</small>
-      <label class="bkin" style="margin:0"><input id="bcamt" type="number" inputmode="numeric" min="1" placeholder="Valor"></label><div class="bkbtns"><button class="pbtn" data-pa="bkdep" data-c="${c.id}">Investir</button><button class="pbtn ghost" data-pa="bkwd" data-c="${c.id}">Retirar</button></div></div>
+      <label class="bkin" style="margin:0"><input id="bcamt" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="Valor"><small class="mprev" data-for="bcamt"></small></label><div class="bkbtns"><button class="pbtn" data-pa="bkdep" data-c="${c.id}">Investir</button><button class="pbtn ghost" data-pa="bkwd" data-c="${c.id}">Retirar</button></div></div>
     <div class="bkbox"><b>📋 Condições</b>
       <label class="bkin" style="margin:0"><span>Juros (% ao dia · de ${G.PBANK.minRate} a ${G.PBANK.maxRate})</span><input id="bcrate" type="number" step="0.01" min="${G.PBANK.minRate}" max="${G.PBANK.maxRate}" value="${b.rate}"></label>
       <label class="bkin" style="margin:0"><span>Máximo por pedido (R$)</span><input id="bcmax" type="number" inputmode="numeric" min="1" value="${b.maxLoan}"></label>
@@ -589,17 +602,17 @@ async function act(a, d, b) {
     toast(a === 'rmpp' ? '🗑️ Produto removido' : '💲 Preço atualizado', 'ok'); return draw();
   }
   if (a === 'lreq') {
-    const v = parseFloat(($('#lramt') || {}).value);
+    const v = amt('#lramt');
     b.disabled = true; const e = await C.requestLoan(d.id, v); b.disabled = false;
     if (e) return toast('⚠️ ' + e, 'err');
     toast('🏦 Pedido enviado ao banco!', 'ok'); return draw();
   }
-  if (a === 'lpay' || a === 'lpayall') { const v = a === 'lpayall' ? +d.v : parseFloat(($('#lpamt') || {}).value); const e = C.payBank(d.id, v); if (e) return toast('⚠️ ' + e, 'err'); A.sfx('cash'); toast('✅ Pagamento enviado ao banco', 'ok'); return draw(); }
+  if (a === 'lpay' || a === 'lpayall') { const v = a === 'lpayall' ? +d.v : amt('#lpamt'); const e = C.payBank(d.id, v); if (e) return toast('⚠️ ' + e, 'err'); A.sfx('cash'); toast('✅ Pagamento enviado ao banco', 'ok'); return draw(); }
   if (a === 'bkdep' || a === 'bkwd') {
-    const v = parseFloat(($('#bcamt') || {}).value);
+    const v = amt('#bcamt');
     const e = a === 'bkdep' ? G.bankDeposit(s, d.c, v) : G.bankWithdraw(s, d.c, v);
     if (e) return toast('⚠️ ' + e, 'err');
-    A.sfx('cash'); toast(a === 'bkdep' ? '💰 Capital investido no banco' : '💸 Dinheiro retirado do banco', 'ok'); C.afterAction(); C.publishBank((s.companies || []).find((x) => x.id === d.c)); return draw();
+    A.sfx('cash'); toast(a === 'bkdep' ? '💰 Capital investido no banco' : '💸 Dinheiro retirado do banco', 'ok'); C.afterAction(); C.saveNow && C.saveNow(); C.publishBank((s.companies || []).find((x) => x.id === d.c)); return draw();
   }
   if (a === 'bkcond') {
     const c = (s.companies || []).find((x) => x.id === d.c); const bk = G.bankOf(c);
@@ -650,23 +663,23 @@ async function act(a, d, b) {
   }
   if (a === 'bk') { st.bk = d.k; return go('banco', { k: d.k }); }
   if (a === 'bkto') { st.pixTo = d.u; const v = ($('#bkamt') || {}).value, t = ($('#bkdesc') || {}).value; draw(); if ($('#bkamt')) $('#bkamt').value = v || ''; if ($('#bkdesc')) $('#bkdesc').value = t || ''; return; }
-  if (a === 'bkfill') { const i = $('#bkamt'); if (i) i.value = d.v; return; }
+  if (a === 'bkfill') { const i = $('#bkamt'); if (i) { i.value = String(d.v); i.dispatchEvent(new Event('input', { bubbles: true })); } return; }
   if (a === 'bkfat') { const r = G.payFaturaNow(s, d.all === '1'); if (typeof r === 'string') return toast('⚠️ ' + r, 'err'); A.sfx('cash'); toast(`🧾 Pago: ${money(r.paid)}`, 'ok', false); C.afterAction(); return draw(); }
   if (a === 'rotpay') {
-    const v = d.all ? s.rot : parseFloat(($('#rotamt') || {}).value);
+    const v = d.all ? s.rot : amt('#rotamt');
     if (!(v > 0)) return toast('⚠️ Digite um valor', 'err');
     const r = G.payRot(s, v); if (typeof r === 'string') return toast('⚠️ ' + r, 'err');
-    A.sfx('cash'); toast(`✅ Rotativo pago: ${money(r.paid)}`, 'ok', false); C.afterAction(); return draw();
+    A.sfx('cash'); toast(`✅ Rotativo pago: ${money(r.paid)}`, 'ok', false); C.afterAction(); C.saveNow && C.saveNow(); return draw();
   }
   if (a === 'bkloan') {
-    const v = parseFloat(($('#bkamt') || {}).value);
+    const v = amt('#bkamt');
     if (!(v > 0)) return toast('⚠️ Digite um valor', 'err');
     const r = d.k === 'borrow' ? G.borrow(s, v) : G.repay(s, v);
     if (typeof r === 'string') return toast('⚠️ ' + r, 'err');
-    A.sfx('cash'); toast(d.k === 'borrow' ? `🏛️ Crédito de ${money(v)} liberado!` : '✅ Pagamento feito', 'ok', false); C.afterAction(); return draw();
+    A.sfx('cash'); toast(d.k === 'borrow' ? `🏛️ Empréstimo de <b>${money(v)}</b> liberado!<br><small>Caiu na sua conta. Agora você deve ${money(s.debt)}.</small>` : `✅ Pagamento de ${money(v)} feito. Dívida: ${money(s.debt)}`, 'gold', false); C.afterAction(); C.saveNow && C.saveNow(); return draw();
   }
   if (a === 'bkpix') {
-    const v = parseFloat(($('#bkamt') || {}).value), desc = ($('#bkdesc') || {}).value || '';
+    const v = amt('#bkamt'), desc = ($('#bkdesc') || {}).value || '';
     if (!st.pixTo) return toast('⚠️ Escolha um amigo', 'err');
     if (!(v >= 1)) return toast('⚠️ Digite um valor', 'err');
     b.disabled = true;

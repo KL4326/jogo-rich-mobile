@@ -539,6 +539,8 @@ function loanNotice(id, d) {
   }).catch(() => {});
 }
 // ===== Loja de Apps =====
+// salva na nuvem na hora (operações com dinheiro não podem se perder se o jogador trocar de aparelho)
+ctx.saveNow = () => { G.save(ctx.s); pushCloud(true).catch(() => {}); };
 ctx.apps = {}; let appsAt = 0, appsLoading = null;
 // lê a lista de apps no máximo a cada 3 min (economiza o banco de dados); force = depois de salvar o próprio app
 ctx.refreshApps = async (force = false) => {

@@ -1848,3 +1848,5 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .pdots { display: flex; justify-content: center; gap: 6px; margin: 8px 0 0; }
 .pdots i { width: 7px; height: 7px; border-radius: 50%; background: #ffffff66; transition: background .2s, transform .2s; }
 .pdots i.on { background: #fff; transform: scale(1.2); }
+.mprev { display: block; margin-top: 2px; font: 700 12px system-ui; color: var(--green-d); min-height: 14px; }
+.mprev.bad { color: var(--red-d); }
