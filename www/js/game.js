@@ -184,7 +184,7 @@ export function buyCare(s, mk, id) {
 // Taxa em % por dia do jogo (1 dia = 1 min). O devedor paga sozinho 30% da renda até quitar.
 export const PBANK = { minRate: 0.02, maxRate: 0.5, defRate: 0.2, autoShare: 0.3, sendEvery: 5 * 60_000 };
 export function bankOf(c) { if (!c.bank) c.bank = { capital: 0, lent: {}, auto: false, rate: PBANK.defRate, maxLoan: 100000 }; return c.bank; }
-export const bankLentTotal = (c) => Object.values((c.bank || {}).lent || {}).reduce((t, x) => t + (x.owed || 0), 0);
+export const bankLentTotal = (c) => Object.values((c.bank || {}).lent || {}).reduce((t, x) => t + (x.owed || 0) + (x.card || 0), 0);
 export const pDebtTotal = (s) => Object.values(s.bankDebts || {}).reduce((t, d) => t + (d.owed || 0), 0);
 export function bankDeposit(s, id, amt) {
   const c = findComp(s, id); if (!c || c.seg !== 'fintech') return 'Banco não encontrado';
@@ -309,7 +309,7 @@ export function netWorth(s, mk) {
   v += (s.companies || []).reduce((t, c) => t + c.invested * 0.6 * (1 - c.float), 0);
   v += exclOwned(s).reduce((t, x) => t + x.cost, 0); // exclusivos valem o preço cheio (são raros)
   v += (s.companies || []).reduce((t, c) => t + (c.bank ? c.bank.capital + bankLentTotal(c) : 0), 0); // banco: caixa + o que tem a receber
-  return v - s.debt - ccOwed(s) - pDebtTotal(s);
+  return v - s.debt - ccOwed(s) - pDebtTotal(s) - Object.values(s.extCards || {}).reduce((t, k) => t + (k.used || 0), 0);
 }
 export const sellRate = (g) => (g.cat === 'veiculos' || g.cat === 'ceumar' ? 0.6 : g.cat === 'moradia' ? 0.9 : 0.75);
 
@@ -355,9 +355,52 @@ function ensureCC(s) { if (!s.cc) s.cc = { fatura: 0, parcels: [], nextClose: Da
 export function ccOwed(s) { const c = s.cc; return c ? c.fatura + c.parcels.reduce((t, p) => t + p.amt * p.left, 0) : 0; }
 export function ccAvail(s) { return Math.max(0, card(s).limit - ccOwed(s) - s.debt); }
 export function setPay(s, mode, parc) { s.payMode = mode; if (parc) s.parc = parc; }
+// ===== Cartões de bancos de jogadores =====
+// Limite disponível = limite − usado na fatura − dívida que já virou empréstimo naquele banco
+export const extAvail = (s, id) => { const k = (s.extCards || {})[id]; if (!k) return 0; const d = (s.bankDebts || {})[k.bank]; return Math.max(0, k.limit - k.used - (d ? d.owed : 0)); };
+// quanto a forma de pagamento atual ainda permite gastar (null = dinheiro)
+export function payAvail(s) {
+  if (s.payMode === 'card') return ccAvail(s);
+  if (String(s.payMode || '').startsWith('ext:')) return extAvail(s, s.payMode.slice(4));
+  return null;
+}
+// Fatura dos cartões de outros bancos: paga o que der; o resto vira dívida com o banco (com os juros do cartão)
+export function extCardTick(s) {
+  const out = [];
+  for (const [id, k] of Object.entries(s.extCards || {})) {
+    if (Date.now() < (k.next || 0)) continue;
+    k.next = Date.now() + FATURA_MS;
+    if (k.used < 1) { k.used = 0; continue; }
+    const pay = Math.min(k.used, Math.max(0, s.cash));
+    s.cash -= pay;
+    const rest = k.used - pay;
+    k.used = 0;
+    if (pay >= 1) out.push({ owner: k.owner, bank: k.bank, amount: Math.floor(pay), bankName: k.bankName, card: k.name });
+    if (rest >= 1) { s.bankDebts = s.bankDebts || {}; const d = s.bankDebts[k.bank] || (s.bankDebts[k.bank] = { owner: k.owner, bankName: k.bankName, owed: 0, rate: k.rate, since: Date.now(), pend: 0 }); d.owed += rest; d.rate = Math.max(d.rate, k.rate); out.push({ late: rest, card: k.name }); }
+  }
+  return out;
+}
+export function payExtNow(s, id) {
+  const k = (s.extCards || {})[id]; if (!k) return 'Cartão não encontrado';
+  if (k.used < 1) return 'Nada a pagar';
+  const pay = Math.min(k.used, Math.max(0, s.cash));
+  if (pay < 1) return 'Dinheiro insuficiente';
+  s.cash -= pay; k.used -= pay;
+  return { owner: k.owner, bank: k.bank, amount: Math.floor(pay), bankName: k.bankName };
+}
 // Compra de consumo: dinheiro (sem cashback) ou cartão (com cashback, à vista ou parcelado)
 function shop(s, amount) {
   amount = discPrice(s, amount); // desconto do status social
+  if (String(s.payMode || '').startsWith('ext:')) {
+    const id = s.payMode.slice(4), k = (s.extCards || {})[id];
+    if (!k) { s.payMode = 'cash'; return spend(s, amount); }
+    if (isBankrupt(s)) return 'Cartão bloqueado: você está falido(a). Pague com dinheiro.';
+    if (amount > extAvail(s, id) + 1e-6) return `Limite do cartão ${k.name} insuficiente`;
+    k.used += amount;
+    s.extOut = s.extOut || []; s.extOut.push({ owner: k.owner, bank: k.bank, amount, rate: k.rate });
+    s.stats.cardUse = (s.stats.cardUse || 0) + 1;
+    return null;
+  }
   if (s.payMode === 'card') {
     if (isBankrupt(s)) return 'Cartão bloqueado: você está falido(a). Pague com dinheiro.';
     const c = ensureCC(s);

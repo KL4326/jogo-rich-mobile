@@ -148,7 +148,8 @@ function bankCard() {
       ${cc.parcels.length ? cc.parcels.map((p) => `<div class="bkrow small"><span>Parcela ${p.n - p.left + 1}/${p.n}</span><span>${money(p.amt)}</span></div>`).join('') : '<div class="bkrow small"><span>Sem compras parceladas</span></div>'}
       <div class="bkrow small"><span>Total no cartão (com parcelas futuras)</span><span>${money(G.ccOwed(s))}</span></div>
       <small class="muted">A fatura fecha a cada 30 min e é paga sozinha com seu saldo. Se faltar, vai para o rotativo (com juros).</small>
-      <div class="bkbtns"><button class="pbtn" data-pa="bkfat" data-all="0" ${G.ccCurrent(s) > 0 ? '' : 'disabled'}>Pagar fatura</button><button class="pbtn ghost" data-pa="bkfat" data-all="1" ${G.ccOwed(s) > 0 ? '' : 'disabled'}>Quitar tudo</button></div></div>`;
+      <div class="bkbtns"><button class="pbtn" data-pa="bkfat" data-all="0" ${G.ccCurrent(s) > 0 ? '' : 'disabled'}>Pagar fatura</button><button class="pbtn ghost" data-pa="bkfat" data-all="1" ${G.ccOwed(s) > 0 ? '' : 'disabled'}>Quitar tudo</button></div></div>
+    ${Object.keys(s.extCards || {}).length ? `<div class="bkbox"><b>💳 Cartões de outros bancos</b>${Object.entries(s.extCards).map(([id, k]) => `<div class="extrow"><span class="mcard" style="background:${k.color || '#2a6bff'}">${esc(k.name.slice(0, 10))}</span><div class="grow"><b>${esc(k.name)}</b><small>${esc(k.bankName)} · livre ${money(G.extAvail(s, id))} de ${money(k.limit)}</small><small>Fatura aberta: <b>${money(k.used)}</b></small></div><button class="pchip" data-pa="extpay" data-id="${id}" ${k.used >= 1 ? '' : 'disabled'}>Pagar</button></div>`).join('')}<small class="muted">Escolha esses cartões em "Pagar com" nas compras.</small></div>` : ''}`;
 }
 function bankLoan() {
   const s = C.s, c = G.card(s), avail = Math.max(0, c.limit - s.debt);
@@ -184,6 +185,7 @@ const installed = () => { const mine = C.uid ? appsList().filter((a) => a.owner 
 const appTile = (a, big) => `<span class="atile ${big ? 'big' : ''}" style="background:${a.color || '#8f6bff'}">${a.icon || '📱'}</span>`;
 function loadApps(then) { if (!online() || !C.refreshApps) return; C.refreshApps().then(() => { if (C.appsVer !== st.appsVer) { st.appsVer = C.appsVer; if (el && then()) draw(); } }); }
 function readDraft() { if (!st.draft) return; const n = $('#apname'), dd = $('#apdesc'); if (n) st.draft.name = n.value; if (dd) st.draft.desc = dd.value; }
+function readNt() { if (!st.nt) return; const n = $('#ntname'), l = $('#ntlimit'), r = $('#ntrate'); if (n) st.nt.name = n.value; if (l) st.nt.limit = parseFloat(l.value) || 0; if (r) st.nt.rate = parseFloat(r.value) || 0; }
 function readNp() { if (!st.np) return; const n = $('#npname'), dd = $('#npdesc'), p = $('#npprice'); if (n) st.np.name = n.value; if (dd) st.np.desc = dd.value; if (p) st.np.price = parseFloat(p.value) || 0; }
 function loja() {
   if (!online()) return needNet('Loja de Apps');
@@ -245,8 +247,30 @@ function bankView(a) {
     <div class="bkbox" style="margin-top:12px"><div class="bkrow"><span>Juros</span><b>${a.rate || 0}% ao dia</b></div><div class="bkrow"><span>Empresta até</span><b>${money(a.maxLoan || 0)} por pedido</b></div><div class="bkrow"><span>Dinheiro disponível</span><b class="up">${money(a.avail || 0)}</b></div></div>
     ${d ? `<div class="bkbox"><div class="bkrow"><b>Sua dívida aqui</b><b class="down">${money(d.owed)}</b></div><small class="muted">30% da sua renda vai pagando sozinho. Você também pode adiantar:</small>
       <label class="bkin" style="margin:0"><input id="lpamt" type="number" inputmode="numeric" min="1" placeholder="Valor"></label><div class="bkbtns"><button class="pbtn" data-pa="lpay" data-id="${a.id}">Pagar</button><button class="pbtn ghost" data-pa="lpayall" data-id="${a.id}" data-v="${Math.ceil(Math.min(d.owed, C.s.cash))}">Quitar ${money(Math.min(d.owed, C.s.cash))}</button></div></div>` : ''}
+    ${Object.entries(C.s.extCards || {}).filter(([, k]) => k.bank === a.id).map(([id, k]) => `<div class="bkbox"><div class="bkrow"><b>💳 ${esc(k.name)}</b><b>${money(G.extAvail(C.s, id))} livre</b></div><div class="bkrow small"><span>Limite ${money(k.limit)} · fatura aberta ${money(k.used)}</span><span>${k.rate}%/dia</span></div></div>`).join('')}
+    ${(a.cards || []).length && !mine ? `<small class="bkfoot">💳 Este banco tem cartões: ${(a.cards || []).map((t) => esc(t.name)).join(', ')}. O dono libera para os clientes que escolher.</small>` : ''}
     ${mine ? '<small class="bkfoot">Esse é o seu banco. Gerencie no ⚙️ Painel.</small>' : asked ? '<div class="bkwarn">⏳ Pedido enviado! O dono do banco precisa aprovar (ou o banco aprova sozinho, se estiver no automático).</div>'
       : `<div class="bkbox"><b>Pedir empréstimo</b><label class="bkin" style="margin:0"><input id="lramt" type="number" inputmode="numeric" min="1" max="${a.maxLoan || 0}" placeholder="Valor (até ${money(Math.min(a.maxLoan || 0, a.avail || 0))})"></label><button class="pbtn" data-pa="lreq" data-id="${a.id}">🏦 Pedir empréstimo</button><small class="muted">Os juros correm a cada minuto do jogo e 30% da sua renda vai pagando sozinho até quitar. Dívida alta pesa no seu patrimônio!</small></div>`}`;
+}
+// ----- cartões do banco (painel do dono) -----
+function bankCardsSection(c, a) {
+  const b = G.bankOf(c), tiers = a.cards || [], issued = Object.entries(b.cards || {});
+  const fr = (C.s.friends || []).map((u) => [u, C.friends[u]]).filter(([, p]) => p);
+  const nt = st.nt || (st.nt = { name: '', color: APP_COLORS[6], limit: 50000, rate: b.rate });
+  return `<div class="lsec"><b>💳 Cartões do banco</b>
+    ${tiers.length ? tiers.map((t) => `<div class="lrow2"><span class="mcard" style="background:${t.color}">${esc(t.name.slice(0, 10))}</span><div class="grow"><b>${esc(t.name)}</b><small>limite ${money(t.limit)} · ${t.rate}%/dia</small></div><button class="pchip danger" data-pa="cardtrm" data-c="${c.id}" data-t="${t.id}">🗑️</button></div>`).join('') : '<small class="muted">Crie níveis de cartão (ex.: Básico, Gold, Black) e libere para quem você quiser.</small>'}
+    ${tiers.length < 5 ? `<details class="newtier"><summary>＋ Criar nível de cartão</summary>
+      <label class="bkin" style="margin:0"><span>Nome</span><input id="ntname" maxlength="16" value="${esc(nt.name)}" placeholder="ex.: ${esc(c.name)} Gold"></label>
+      <div class="bkin" style="margin:0"><span>Cor</span><div class="apick">${APP_COLORS.map((co) => `<button class="col ${nt.color === co ? 'on' : ''}" style="background:${co}" data-pa="ntc" data-v="${co}"></button>`).join('')}</div></div>
+      <label class="bkin" style="margin:0"><span>Limite (R$)</span><input id="ntlimit" type="number" inputmode="numeric" min="1" value="${nt.limit}"></label>
+      <label class="bkin" style="margin:0"><span>Juros se a fatura não for paga (% ao dia)</span><input id="ntrate" type="number" step="0.01" min="${G.PBANK.minRate}" max="${G.PBANK.maxRate}" value="${nt.rate}"></label>
+      <button class="pbtn" data-pa="ntsave" data-c="${c.id}">💳 Criar nível</button></details>` : ''}
+    ${tiers.length ? `<div class="issue"><b>Liberar cartão para:</b>
+      ${fr.length ? `<div class="bkfr">${fr.map(([u, p]) => `<button class="${st.cardTo === u ? 'on' : ''}" data-pa="cardto" data-u="${u}">${avatarSVG(p.look, { size: 46 })}<b>${esc(p.name)}</b></button>`).join('')}</div>
+      <div class="apick wide">${tiers.map((t) => `<button class="${st.cardTier === t.id ? 'on' : ''}" data-pa="cardtier" data-t="${t.id}">${esc(t.name)}</button>`).join('')}</div>
+      <button class="pbtn" data-pa="cardissue" data-c="${c.id}">✅ Liberar cartão</button>` : '<small class="muted">Adicione amigos pela tag para liberar cartões.</small>'}</div>` : ''}
+    ${issued.length ? `<b style="margin-top:6px">Cartões liberados</b>${issued.map(([k, x]) => `<div class="lrow2"><span class="atile" style="background:#e8f0ff">💳</span><div class="grow"><b>${esc(x.holderName)}</b><small>${esc(x.name)} · limite ${money(x.limit)}</small></div><button class="pchip danger" data-pa="cardcancel" data-c="${c.id}" data-k="${k}">Cancelar</button></div>`).join('')}` : ''}
+    <small class="muted">O que o cliente gasta no cartão sai do caixa do banco e volta quando ele paga a fatura (a cada 30 min). Se não pagar, vira dívida com os juros do cartão.</small></div>`;
 }
 // ----- banco de jogador: painel do dono -----
 function bankPanel(c) {
@@ -265,7 +289,8 @@ function bankPanel(c) {
       <button class="pbtn" data-pa="bkcond" data-c="${c.id}">Salvar condições</button>
       <button class="pchip wide ${b.auto ? 'get' : ''}" style="margin:0" data-pa="bkauto" data-c="${c.id}">${b.auto ? '✅ Aprovação automática LIGADA' : '⬜ Aprovação automática desligada'}</button>
       <small class="muted">Com o automático ligado, pedidos dentro do limite são aprovados sozinhos (enquanto você estiver com o jogo aberto). O Banco Central cobra ${(0.12).toFixed(2)}%/dia, para comparar.</small></div>
-    <div class="lsec"><b>👥 Clientes devendo</b>${lent.length ? lent.map(([uid, x]) => `<div class="pprod"><span class="aico">👤</span><div class="grow"><b>${esc(x.name)}</b><small>Deve <b class="down">${money(x.owed)}</b> · ${x.rate}%/dia</small></div><div class="ppbox"><input type="number" inputmode="numeric" min="0" placeholder="novo valor" id="ld_${uid}"><button class="pchip" data-pa="ldeal" data-c="${c.id}" data-u="${uid}">🤝 Acordo</button><button class="pchip danger" data-pa="lforgive" data-c="${c.id}" data-u="${uid}">Perdoar</button></div></div>`).join('') : '<small class="muted">Ninguém deve ao seu banco.</small>'}</div>
+    <div class="lsec"><b>👥 Clientes devendo</b>${lent.length ? lent.map(([uid, x]) => `<div class="pprod"><span class="aico">👤</span><div class="grow"><b>${esc(x.name)}</b><small>Deve <b class="down">${money((x.owed || 0) + (x.card || 0))}</b>${x.card >= 1 ? ` (cartão ${money(x.card)})` : ''} · ${x.rate}%/dia</small></div><div class="ppbox"><input type="number" inputmode="numeric" min="0" placeholder="novo valor" id="ld_${uid}"><button class="pchip" data-pa="ldeal" data-c="${c.id}" data-u="${uid}">🤝 Acordo</button><button class="pchip danger" data-pa="lforgive" data-c="${c.id}" data-u="${uid}">Perdoar</button></div></div>`).join('') : '<small class="muted">Ninguém deve ao seu banco.</small>'}</div>
+    ${bankCardsSection(c, a)}
     <small class="bkfoot">O dinheiro que os clientes pagam volta para o caixa do banco, com os juros. "Acordo" troca a dívida por um valor menor para o cliente limpar o nome; "Perdoar" zera.</small>`;
 }
 function newprod() {
@@ -558,6 +583,28 @@ async function act(a, d, b) {
     const r = C.forgiveLoan(d.c, d.u, v); if (typeof r === 'string') return toast('⚠️ ' + r, 'err');
     toast(r.newOwed ? `🤝 Acordo enviado: ${esc(r.name)} agora deve ${money(r.newOwed)}` : `🕊️ Dívida de ${esc(r.name)} perdoada`, 'ok'); return draw();
   }
+  if (a === 'ntc') { readNt(); st.nt.color = d.v; return draw(); }
+  if (a === 'ntsave') {
+    readNt(); const c = (s.companies || []).find((x) => x.id === d.c); const ap = c && (C.apps || {})[C.appIdOf(c)]; if (!ap) return;
+    const nt = st.nt;
+    if ((nt.name || '').trim().length < 3) return toast('⚠️ Dê um nome ao cartão', 'err');
+    if (!(nt.limit >= 1)) return toast('⚠️ Limite inválido', 'err');
+    if (!(nt.rate >= G.PBANK.minRate && nt.rate <= G.PBANK.maxRate)) return toast(`⚠️ Juros entre ${G.PBANK.minRate} e ${G.PBANK.maxRate}% ao dia`, 'err');
+    const cards = [...(ap.cards || []), { id: Math.random().toString(36).slice(2, 7), name: nt.name.trim().slice(0, 16), color: nt.color, limit: Math.floor(nt.limit), rate: Math.round(nt.rate * 100) / 100 }];
+    const e = await C.saveApp(c, { cards }); if (e) return toast('⚠️ ' + e, 'err');
+    st.nt = null; toast('💳 Nível de cartão criado!', 'ok'); return draw();
+  }
+  if (a === 'cardtrm') { const c = (s.companies || []).find((x) => x.id === d.c); const ap = c && (C.apps || {})[C.appIdOf(c)]; if (!ap || !confirm('Apagar esse nível? Os cartões já liberados continuam valendo até você cancelar.')) return; const e = await C.saveApp(c, { cards: (ap.cards || []).filter((t) => t.id !== d.t) }); if (e) return toast('⚠️ ' + e, 'err'); return draw(); }
+  if (a === 'cardto') { readNt(); st.cardTo = d.u; return draw(); }
+  if (a === 'cardtier') { readNt(); st.cardTier = d.t; return draw(); }
+  if (a === 'cardissue') {
+    if (!st.cardTo || !st.cardTier) return toast('⚠️ Escolha o jogador e o nível do cartão', 'err');
+    b.disabled = true; const r = await C.issueCard(d.c, st.cardTier, st.cardTo); b.disabled = false;
+    if (typeof r === 'string') return toast('⚠️ ' + r, 'err');
+    toast(`💳 Cartão ${esc(r.card)} liberado para ${esc(r.name)}!`, 'gold'); st.cardTo = null; return draw();
+  }
+  if (a === 'cardcancel') { if (!confirm('Cancelar esse cartão? A fatura aberta vira dívida do cliente com o seu banco.')) return; const r = C.cancelCard(d.c, d.k); if (typeof r === 'string') return toast('⚠️ ' + r, 'err'); toast('💳 Cartão cancelado', 'ok'); return draw(); }
+  if (a === 'extpay') { const r = C.payExt(d.id); if (typeof r === 'string') return toast('⚠️ ' + r, 'err'); A.sfx('cash'); toast(`✅ Fatura paga: ${money(r.amount)}`, 'ok', false); return draw(); }
   if (a === 'buyapp') {
     const r = C.buyApp(d.id, d.p);
     if (typeof r === 'string') return toast('⚠️ ' + r, 'err');

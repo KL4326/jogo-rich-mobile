@@ -1819,3 +1819,16 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .hscast .me .avatar { height: min(58cqh, 84cqw); }
 .hscast.duo .me .avatar { height: min(50cqh, 66cqw); }
 .hscast.duo .partner .avatar { height: min(45cqh, 58cqw); }
+.paybar .extcards { display: flex; gap: 6px; overflow-x: auto; margin-top: 6px; padding-bottom: 2px; }
+.paybar .extc { flex: none; border: 0; border-radius: 12px; padding: 6px 10px; text-align: left; color: #fff; background: linear-gradient(135deg, var(--cc), color-mix(in srgb, var(--cc) 60%, #000)); background-color: var(--cc); box-shadow: 0 3px 0 #0003; opacity: .75; cursor: pointer; font: inherit; }
+.paybar .extc b { display: block; font-size: 12.5px; } .paybar .extc small { font-size: 10.5px; opacity: .9; }
+.paybar .extc.on { opacity: 1; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--cc), 0 3px 0 #0003; }
+.mcard { flex: none; width: 54px; height: 34px; border-radius: 6px; display: flex; align-items: flex-end; padding: 3px 4px; color: #fff; font: 800 8px system-ui; text-shadow: 0 1px 1px #0006; box-shadow: inset 0 0 0 1.5px #ffffff55, 0 2px 4px #0003; overflow: hidden; }
+.newtier { background: #f4f7ff; border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.newtier summary { font: 700 13px system-ui; color: #2f6ee0; cursor: pointer; list-style: none; }
+.newtier[open] { gap: 8px; }
+.newtier[open] > * + * { margin-top: 8px; }
+.issue { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.issue .bkfr { margin: 0; }
+.extrow { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eef2fa; }
+.extrow .grow { display: flex; flex-direction: column; } .extrow small { font-size: 11.5px; color: var(--ink2); }

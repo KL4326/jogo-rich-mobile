@@ -387,6 +387,7 @@ function watchPix() {
     if (d && d.kind === 'exoffer') return offerArrived(id, d);
     if (d && d.kind === 'loanreq') return loanReqArrived(id, d);
     if (d && (d.kind === 'loanno' || d.kind === 'loanforgive')) return loanNotice(id, d);
+    if (d && ['cardissue', 'carduse', 'cardcancel'].includes(d.kind)) return cardNotice(id, d);
     return claimOne(id);
   });
 }
@@ -438,7 +439,7 @@ ctx.forgiveLoan = (compId, uid, newOwed) => {
   const c = (ctx.s.companies || []).find((x) => x.id === compId); if (!c || !c.bank || !c.bank.lent[uid]) return 'Cliente não encontrado';
   newOwed = Math.max(0, Math.floor(newOwed || 0));
   const name = c.bank.lent[uid].name;
-  if (newOwed < 1) delete c.bank.lent[uid]; else c.bank.lent[uid].owed = newOwed;
+  if (newOwed < 1) delete c.bank.lent[uid]; else { c.bank.lent[uid].owed = newOwed; c.bank.lent[uid].card = 0; }
   Cloud.sendPix(ctx.uid, c.name, uid, 1, newOwed ? 'Proposta de acordo' : 'Dívida perdoada', { kind: 'loanforgive', bank: compDocId(c), owed: newOwed }).catch(() => {});
   afterAction(); pushCloud().catch(() => {});
   return { name, newOwed };
@@ -466,12 +467,69 @@ ctx.payBank = (appId, amount) => {
   afterAction(); pushCloud().catch(() => {});
   return null;
 };
+// ----- cartões dos bancos de jogadores -----
+ctx.issueCard = async (compId, tierId, uid) => {
+  const c = (ctx.s.companies || []).find((x) => x.id === compId); if (!c) return 'Banco não encontrado';
+  const a = ctx.apps[compDocId(c)]; const t = ((a && a.cards) || []).find((x) => x.id === tierId); if (!t) return 'Escolha um nível de cartão';
+  const p = ctx.friends[uid]; if (!p) return 'Escolha um amigo';
+  const b = G.bankOf(c); b.cards = b.cards || {};
+  const key = `${uid}_${tierId}`;
+  if (b.cards[key]) return `${p.name} já tem esse cartão`;
+  try { await Cloud.withTimeout(Cloud.sendPix(ctx.uid, c.name, uid, 1, `Cartão ${t.name}`.slice(0, 50), { kind: 'cardissue', bank: compDocId(c), tier: t, bankName: c.name }), 10000); } catch (e) { return 'Não foi possível liberar agora. Tente de novo.'; }
+  b.cards[key] = { holder: uid, holderName: p.name, tier: t.id, name: t.name, limit: t.limit, since: Date.now() };
+  afterAction(); pushCloud().catch(() => {});
+  return { name: p.name, card: t.name };
+};
+ctx.cancelCard = (compId, key) => {
+  const c = (ctx.s.companies || []).find((x) => x.id === compId); const b = c && c.bank; if (!b || !(b.cards || {})[key]) return 'Cartão não encontrado';
+  const k = b.cards[key]; delete b.cards[key];
+  Cloud.sendPix(ctx.uid, c.name, k.holder, 1, `Cartão ${k.name} cancelado`.slice(0, 50), { kind: 'cardcancel', bank: compDocId(c), tier: k.tier }).catch(() => {});
+  afterAction(); pushCloud().catch(() => {});
+  return k;
+};
+ctx.payExt = (id) => {
+  const r = G.payExtNow(ctx.s, id); if (typeof r === 'string') return r;
+  Cloud.sendPix(ctx.uid, ctx.s.name, r.owner, r.amount, `Fatura ${r.bankName}`.slice(0, 50), { kind: 'loanpay', bank: r.bank, src: 'card' }).catch(() => {});
+  afterAction(); pushCloud().catch(() => {});
+  return r;
+};
+function cardNotice(id, d) {
+  Cloud.claimPix(id).then(() => {
+    const s = ctx.s;
+    if (d.kind === 'cardissue') {
+      const t = d.tier || {}; const cid = `${d.bank}_${t.id}`;
+      s.extCards = s.extCards || {};
+      s.extCards[cid] = { bank: d.bank, owner: d.from, bankName: d.bankName || d.fromName, name: t.name, color: t.color, limit: t.limit, rate: t.rate, used: (s.extCards[cid] || {}).used || 0, next: Date.now() + G.FATURA_MS };
+      notify('💳', `O banco <b>${esc(d.bankName || d.fromName)}</b> liberou para você o cartão <b>${esc(t.name)}</b> com limite de <b>${money(t.limit)}</b>! Use em "Pagar com" nas compras.`);
+      UI.toast(`💳 Você ganhou o cartão ${esc(t.name)} (limite ${money(t.limit)})!`, 'gold'); UI.confetti();
+    } else if (d.kind === 'cardcancel') {
+      const cid = `${d.bank}_${d.tier}`; const k = (s.extCards || {})[cid];
+      if (k) {
+        if (k.used >= 1) { s.bankDebts = s.bankDebts || {}; const dd = s.bankDebts[k.bank] || (s.bankDebts[k.bank] = { owner: k.owner, bankName: k.bankName, owed: 0, rate: k.rate, since: Date.now(), pend: 0 }); dd.owed += k.used; }
+        delete s.extCards[cid]; if (s.payMode === 'ext:' + cid) s.payMode = 'cash';
+        notify('💳', `O banco <b>${esc(d.fromName)}</b> cancelou seu cartão <b>${esc(k.name)}</b>.${k.used >= 1 ? ` A fatura aberta (${money(k.used)}) virou dívida com o banco.` : ''}`);
+        UI.toast(`💳 Cartão ${esc(k.name)} cancelado pelo banco`, 'err');
+      }
+    } else if (d.kind === 'carduse') {
+      // um cliente usou o cartão do seu banco: o dinheiro sai do caixa e vira valor a receber
+      const c = bankComp(d.bank);
+      if (c) { const b = G.bankOf(c); b.capital -= d.amount; const x = b.lent[d.from] || (b.lent[d.from] = { name: d.fromName, owed: 0, since: Date.now(), rate: d.rate || b.rate }); x.card = (x.card || 0) + d.amount; x.name = d.fromName; publishBank(c); }
+    }
+    afterAction(); pushCloud().catch(() => {}); UI.softRender();
+    if (ctx.phone && ctx.phone.redraw) ctx.phone.redraw();
+  }).catch(() => {});
+}
 function loanNotice(id, d) {
   Cloud.claimPix(id).then(() => {
     if (d.kind === 'loanno') { delete (ctx.s.loanAsk || {})[d.bank]; notify('🏦', `O banco <b>${esc(d.fromName)}</b> recusou seu pedido de empréstimo.`); UI.toast(`🏦 ${esc(d.fromName)} recusou seu empréstimo`, 'err'); }
     else {
-      const debt = (ctx.s.bankDebts || {})[d.bank];
-      if (debt) { if ((d.owed || 0) < 1) delete ctx.s.bankDebts[d.bank]; else debt.owed = d.owed; }
+      // o acordo vale para tudo com esse banco (empréstimo + fatura aberta dos cartões dele)
+      for (const k of Object.values(ctx.s.extCards || {})) if (k.bank === d.bank) k.used = 0;
+      ctx.s.bankDebts = ctx.s.bankDebts || {};
+      const debt = ctx.s.bankDebts[d.bank];
+      if ((d.owed || 0) < 1) delete ctx.s.bankDebts[d.bank];
+      else if (debt) debt.owed = d.owed;
+      else ctx.s.bankDebts[d.bank] = { owner: d.from, bankName: d.fromName, owed: d.owed, rate: 0.2, since: Date.now(), pend: 0 };
       notify('🤝', (d.owed || 0) < 1 ? `O banco <b>${esc(d.fromName)}</b> <b>perdoou</b> sua dívida! 🎉` : `O banco <b>${esc(d.fromName)}</b> fez um acordo: sua dívida agora é <b>${money(d.owed)}</b>.`);
       UI.toast((d.owed || 0) < 1 ? `🎉 ${esc(d.fromName)} perdoou sua dívida!` : `🤝 Acordo com ${esc(d.fromName)}: dívida agora é ${money(d.owed)}`, 'gold');
       afterAction(); pushCloud().catch(() => {});
@@ -605,7 +663,12 @@ async function claimOne(id) {
       }
       if (t.kind === 'loanpay') {
         const c = bankComp(t.bank);
-        if (c && c.bank) { ctx.s.cash -= t.amount; c.bank.capital += t.amount; const x = c.bank.lent[t.from]; if (x) { x.owed = Math.max(0, x.owed - t.amount); if (x.owed < 1) delete c.bank.lent[t.from]; } publishBank(c); }
+        if (c && c.bank) {
+          ctx.s.cash -= t.amount; c.bank.capital += t.amount;
+          const x = c.bank.lent[t.from];
+          if (x) { let left = t.amount; const take = (k) => { const v = Math.min(x[k] || 0, left); x[k] = (x[k] || 0) - v; left -= v; }; if (t.src === 'card') { take('card'); take('owed'); } else { take('owed'); take('card'); } if ((x.owed || 0) + (x.card || 0) < 1) delete c.bank.lent[t.from]; }
+          publishBank(c);
+        }
         notify('🏦', `<b>${esc(t.fromName)}</b> pagou <b class="up">${money(t.amount)}</b> ao seu banco.`);
         afterAction(); pushCloud().catch(() => {});
         pendingPix.delete(id);
@@ -848,6 +911,11 @@ function tick() {
   s.last = now;
   if (dt > 0) G.accrue(s, mk, dt);
   if (dt > 0 && G.vitalsTick(s, dt).dead) return death();
+  if (s.extOut && s.extOut.length) { const outs = s.extOut.splice(0); for (const o of outs) Cloud.sendPix(ctx.uid, s.name, o.owner, Math.max(1, Math.round(o.amount)), 'Compra no cartão', { kind: 'carduse', bank: o.bank, rate: o.rate }).catch(() => {}); }
+  for (const r of G.extCardTick(s)) {
+    if (r.late) { notify('💳', `Faltou dinheiro para a fatura do cartão <b>${esc(r.card)}</b>: <b class="down">${money(r.late)}</b> virou dívida com o banco (com juros).`); UI.toast(`⚠️ Fatura do ${esc(r.card)} sem saldo: virou dívida!`, 'err'); }
+    else { Cloud.sendPix(ctx.uid, s.name, r.owner, r.amount, `Fatura ${r.bankName}`.slice(0, 50), { kind: 'loanpay', bank: r.bank, src: 'card' }).catch(() => {}); notify('💳', `Fatura do cartão <b>${esc(r.card)}</b> paga: <b>${money(r.amount)}</b>.`); }
+  }
   if (dt > 0) for (const p of G.bankTick(s, mk, dt)) Cloud.sendPix(ctx.uid, s.name, p.owner, p.amount, `Pagamento ${p.bankName}`.slice(0, 50), { kind: 'loanpay', bank: p.bank }).catch(() => {});
   if (now - lastVitCheck > 5000) { lastVitCheck = now; vitalsWarn(); }
   if (mk.update(now)) UI.onMarketTick();

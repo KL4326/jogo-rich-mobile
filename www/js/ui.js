@@ -680,8 +680,12 @@ const pillTabs = (g, list, cur) => `<div class="ptabs">${list.map(([id, icon, na
 function payBar() {
   const s = C.s;
   const card = s.payMode === 'card';
+  const ext = Object.entries(s.extCards || {});
+  const extOn = String(s.payMode || '').startsWith('ext:') ? (s.extCards || {})[s.payMode.slice(4)] : null;
   return `<div class="paybar"><div class="pbrow"><span>Pagar com</span><div class="seg2">${[['cash', '💵 Dinheiro'], ['card', '💳 Cartão']].map(([m, n]) => `<button class="${(s.payMode || 'cash') === m ? 'on' : ''}" data-act="paymode" data-m="${m}">${n}</button>`).join('')}</div></div>
-    ${card ? `<div class="pbrow"><div class="parc">${G.PARCELAS.map((n) => `<button class="chipbtn ${(s.parc || 1) === n ? 'on' : ''}" data-act="parc" data-n="${n}">${n === 1 ? 'À vista' : n + 'x'}</button>`).join('')}</div></div><small>Limite disponível: <b data-live="ccavail"></b> · cashback ${Math.round(G.card(s).cashback * 100)}%</small><small class="payglobal">💳 Vale para todas as compras de Bens, Roupas, Amor e Viagens até você trocar.</small>` : '<small>💡 No cartão você ganha cashback e pode parcelar.</small>'}${G.statusOf(s).disc ? `<small class="up">🏷️ Desconto de ${G.statusOf(s).name}: ${Math.round(G.statusOf(s).disc * 100)}% (já no preço)</small>` : ''}</div>`;
+    ${ext.length ? `<div class="pbrow extcards">${ext.map(([id, k]) => `<button class="extc ${s.payMode === 'ext:' + id ? 'on' : ''}" style="--cc:${k.color || '#2a6bff'}" data-act="paymode" data-m="ext:${id}"><b>${esc(k.name)}</b><small>${esc(k.bankName)} · ${money(G.extAvail(s, id))}</small></button>`).join('')}</div>` : ''}
+    ${extOn ? `<small>Cartão <b>${esc(extOn.name)}</b> do banco ${esc(extOn.bankName)} · disponível <b>${money(G.extAvail(s, s.payMode.slice(4)))}</b> · a fatura fecha a cada 30 min e é paga sozinha; o que faltar vira dívida com ${extOn.rate}%/dia de juros.</small>` : ''}
+    ${card ? `<div class="pbrow"><div class="parc">${G.PARCELAS.map((n) => `<button class="chipbtn ${(s.parc || 1) === n ? 'on' : ''}" data-act="parc" data-n="${n}">${n === 1 ? 'À vista' : n + 'x'}</button>`).join('')}</div></div><small>Limite disponível: <b data-live="ccavail"></b> · cashback ${Math.round(G.card(s).cashback * 100)}%</small><small class="payglobal">💳 Vale para todas as compras de Bens, Roupas, Amor e Viagens até você trocar.</small>` : extOn ? '' : '<small>💡 No cartão você ganha cashback e pode parcelar.</small>'}${G.statusOf(s).disc ? `<small class="up">🏷️ Desconto de ${G.statusOf(s).name}: ${Math.round(G.statusOf(s).disc * 100)}% (já no preço)</small>` : ''}</div>`;
 }
 const dp = (c) => G.discPrice(C.s, c);
 const costBtn = (act, data, cost, label = '') => `<button class="btn gold" data-act="${act}" ${dataAttrs(data)} data-cost="${cost}">${label}<span>${money(cost)}</span></button>`;
@@ -2134,7 +2138,7 @@ function openGood(id) {
   modal(`<div class="goodmodal ${r}" data-cardable><div class="gi">${g.brand ? vIcon(g) : g.icon}</div><span class="rar">${g.tier ? g.tier : RARN[r]}</span><h3>${g.name}</h3>${br ? `<p class="muted">${brandBadge(br)} ${br.name} · ${br.slogan}</p>` : ''}
     <div class="tags">${g.bonus ? `<span class="pill">💼 +${Math.round(g.bonus * 100)}% salário</span>` : ''}${g.hours ? `<span class="pill">🌙 +${g.hours}h offline</span><span class="pill">🏠 sem aluguel</span>` : ''}<span class="pill">✨ ${g.prestige} prestígio</span></div>
     ${own ? `<p class="muted">Você é dono disso! Se vender, recebe ${money(g.cost * rate)}.</p><button class="btn red full" data-act="sellgood" data-id="${id}">Vender</button>`
-      : `<p class="muted">${s.payMode === 'card' ? `Pagando com 💳 cartão ${(s.parc || 1) === 1 ? 'à vista' : 'em ' + s.parc + 'x sem juros'} · cashback de ${Math.round(G.card(s).cashback * 100)}%` : 'Pagando com 💵 dinheiro (sem cashback)'}<br><small>Mude a forma de pagamento na barra "Pagar com".</small></p><button class="btn gold full" data-act="buygood" data-id="${id}" data-cost="${dp(g.cost)}"><em>Comprar</em><span>${money(dp(g.cost))}</span>${dp(g.cost) < g.cost ? ` <s class="old">${money(g.cost)}</s>` : ''}</button>`}</div>`);
+      : `<p class="muted">${s.payMode === 'card' ? `Pagando com 💳 cartão ${(s.parc || 1) === 1 ? 'à vista' : 'em ' + s.parc + 'x sem juros'} · cashback de ${Math.round(G.card(s).cashback * 100)}%` : String(s.payMode || '').startsWith('ext:') && (s.extCards || {})[s.payMode.slice(4)] ? `Pagando com 💳 ${esc(s.extCards[s.payMode.slice(4)].name)} (${esc(s.extCards[s.payMode.slice(4)].bankName)})` : 'Pagando com 💵 dinheiro (sem cashback)'}<br><small>Mude a forma de pagamento na barra "Pagar com".</small></p><button class="btn gold full" data-act="buygood" data-id="${id}" data-cost="${dp(g.cost)}"><em>Comprar</em><span>${money(dp(g.cost))}</span>${dp(g.cost) < g.cost ? ` <s class="old">${money(g.cost)}</s>` : ''}</button>`}</div>`);
 }
 
 // ---------- RANKING / PERFIL ----------
@@ -2342,9 +2346,9 @@ export function refresh(heavy = false) {
   document.querySelectorAll('[data-live-w]').forEach((el) => {
     el.style.width = Math.max(0, Math.min(100, liveWidth(el.dataset.liveW) * 100)) + '%';
   });
-  const avail = C.s.payMode === 'card' ? G.ccAvail(C.s) : null;
+  const avail = G.payAvail(C.s);
   // marca 💳 nos botões que vão cobrar no cartão
-  const onCard = C.s.payMode === 'card';
+  const onCard = (C.s.payMode || 'cash') !== 'cash';
   document.querySelectorAll('[data-cardable] [data-cost]').forEach((el) => {
     const tag = el.querySelector(':scope > .cardtag');
     if (onCard && !tag) el.insertAdjacentHTML('beforeend', '<i class="cardtag">💳</i>');
