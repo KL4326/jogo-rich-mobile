@@ -273,6 +273,8 @@ const handlers = {
   sub: (d) => { ui.sub[ui.tab] = d.sub; render(true); $('#view').scrollTop = 0; },
   bizn: (d) => { ui.bizN = d.n === 'max' ? 'max' : +d.n; render(); },
   buybiz: (d, el) => { const sc = $('#view').scrollTop; if (act(() => G.buyBiz(C.s, d.id, ui.bizN), null, el)) { render(); $('#view').scrollTop = sc; } },
+  cqueue: (d, el) => { if (act(() => G.queueCourse(C.s, d.id), '📋 Curso na fila! Começa assim que o atual terminar.', el)) { keepScroll(render); if ($('#jobpath')) openJobPath(ui.lastPath); } },
+  cunq: (d) => { if (act(() => G.unqueueCourse(C.s, d.id), '↩️ Saiu da fila (dinheiro devolvido)')) { keepScroll(render); if ($('#jobpath')) openJobPath(ui.lastPath); } },
   course: (d, el) => { if (act(() => G.startCourse(C.s, d.id), '📚 Bons estudos!', el)) { keepScroll(render); if ($('#jobpath')) openJobPath(ui.lastPath); } },
   jobpath: (d) => openJobPath(d.id),
   job: (d, el) => { if (act(() => G.takeJob(C.s, d.id), '💼 Nova profissão!', el)) { closeModal(); keepScroll(render); } },
@@ -553,7 +555,7 @@ const INFO = {
     <p>💸 Algumas ações pagam <b>dividendos</b> todo dia só por você tê-las. Cada compra/venda tem taxa de ${(TRADE_FEE * 100).toFixed(1)}%.</p>`,
   cripto: `<h3>🪙 Cripto</h3><p>Funciona como a Bolsa, mas é <b>muito mais maluca</b>: pode subir ou cair dezenas de % em uma hora. Dá para comprar pedacinhos de uma moeda.</p>`,
   renda: `<h3>🏦 Renda fixa</h3><p>Dinheiro guardado que rende sempre, sem risco. Rende menos que negócios e ações em alta, mas nunca perde.</p>
-    <p>🐷 <b>Poupança:</b> saque quando quiser.<br>📄 <b>CDB:</b> rende mais, fica preso 1 hora.<br>🏛️ <b>Tesouro:</b> rende mais ainda, fica preso 4 horas.</p><p>A taxa (CDI) muda a cada 6 horas.</p>`,
+    <p>🐷 <b>Poupança:</b> saque quando quiser. É a sua reserva: o dinheiro investido não perde para a inflação da virada do ano (o parado na conta perde 10%) e metade da poupança fica protegida se você falir.<br>📄 <b>CDB:</b> rende mais, fica preso 1 hora.<br>🏛️ <b>Tesouro:</b> rende mais ainda, fica preso 4 horas.</p><p>A taxa (CDI) muda a cada 6 horas.</p>`,
   imoveis: `<h3>🔑 Imóveis</h3><p>Compre imóveis e receba aluguel todo dia. O preço deles sobe e desce junto com o setor Imobiliário — dá pra comprar barato na crise e vender caro na alta!</p>`,
   holding: `<h3>🏛️ Holding dos negócios</h3><p>Com R$ 50 mi de patrimônio e 3 tipos de negócio você pode fundar uma holding que reúne seus negócios. No IPO você vende até 49% das ações e recebe na hora; essa fatia dos lucros dos negócios passa a ir para os acionistas.</p>`,
   companies: `<h3>🏢 Como funcionam suas empresas</h3>
@@ -1430,7 +1432,7 @@ function vInicio() {
   ${inboxCard()}
   ${eventCard()}
   ${q ? `<div class="quest"><span class="qi">⭐</span><div><small>MISSÃO</small><p>${q}</p></div></div>` : ''}
-  ${course ? `<div class="box studying"><span class="bi">${course.icon}</span><div class="grow"><b>${course.name}</b><div class="bar"><i data-live-w="course"></i></div></div><span class="timer" data-live="coursetime"></span></div>` : ''}
+  ${course ? `<div class="box studying"><span class="bi">${course.icon}</span><div class="grow"><b>${course.name}</b><div class="bar"><i data-live-w="course"></i></div>${(s.courseQ || []).length ? `<small>📋 Depois: ${s.courseQ.map((id) => CNAME(id)).join(' → ')}</small>` : '<small class="muted">💡 Dá para colocar até 3 cursos na fila</small>'}</div><span class="timer" data-live="coursetime"></span></div>` : ''}
   ${next ? `<div class="box goal" data-act="tab" data-tab="perfil" data-sub="cartoes"><div class="mini2 ${next.cls}"></div><div class="grow"><small>Próximo cartão</small><b>${next.name}</b><div class="bar gold"><i data-live-w="nextcard"></i></div></div><span class="goalv">${money(next.min)}</span></div>` : ''}
   <div class="box newsbox" data-act="news">
     <div class="nhead"><b>📺 Jornal do Mercado</b><span class="lnk">ver tudo ›</span></div>
@@ -1548,6 +1550,8 @@ function courseRow(c) {
   let right;
   if (done) right = '<span class="pill ok">✓</span>';
   else if (running) right = '<span class="timer" data-live="coursetime"></span>';
+  else if ((s.courseQ || []).includes(c.id)) right = `<button class="btn sm ghost" data-act="cunq" data-id="${c.id}">📋 Na fila ${(s.courseQ || []).indexOf(c.id) + 1}º<span>cancelar</span></button>`;
+  else if (s.course && G.courseQueueReqOk(s, c) && (s.courseQ || []).length < G.COURSE_Q_MAX) right = costBtn('cqueue', { id: c.id }, c.cost, '<em>＋ Fila</em>');
   else if (!reqOk || s.course) right = '<span class="pill">🔒</span>';
   else right = costBtn('course', { id: c.id }, c.cost);
   const unlocks = JOBS.filter((j) => j.edu.includes(c.id)).length;
@@ -1575,7 +1579,7 @@ function vCarreira() {
   return `
   <div class="hero job"><span class="hi">${job.icon}</span><div><small>Sua profissão</small><h3>${job.name}</h3><span class="pill money"><b data-live="salary"></b>/dia</span></div></div>
   ${salaryBreakdown()}
-  ${s.course ? `<div class="box studying"><span class="bi">${COURSES.find((c) => c.id === s.course.id).icon}</span><div class="grow"><b>Estudando: ${CNAME(s.course.id)}</b><div class="bar"><i data-live-w="course"></i></div></div><span class="timer" data-live="coursetime"></span></div>` : ''}
+  ${s.course ? `<div class="box studying"><span class="bi">${COURSES.find((c) => c.id === s.course.id).icon}</span><div class="grow"><b>Estudando: ${CNAME(s.course.id)}</b><div class="bar"><i data-live-w="course"></i></div>${(s.courseQ || []).length ? `<small>📋 Depois: ${s.courseQ.map((id) => CNAME(id)).join(' → ')}</small>` : '<small class="muted">💡 Dá para colocar até 3 cursos na fila</small>'}</div><span class="timer" data-live="coursetime"></span></div>` : ''}
   ${pillTabs('car', [['profissoes', '💼', 'Profissões'], ['estudos', '📚', 'Estudos']], t)}
   ${body}`;
 }
@@ -1827,7 +1831,7 @@ function vRenda() {
   const terms = (k) => G.TERMS[k].map((t) => `<span>${t.mins >= 60 ? t.mins / 60 + 'h' : t.mins + ' min'}: <b>${Math.round(t.rate * 100)}%</b></span>`).join('');
   return `
   <p class="hint small">⏳ No CDB e no Tesouro você escolhe o prazo: quanto mais tempo o dinheiro fica preso, mais rende. Precisa antes? Dá para resgatar antes do prazo, mas você perde o rendimento.</p>
-  <div class="vault pig"><span class="vi">🐷</span><div class="grow"><b>Poupança</b><small>70% do CDI (+${(cdi * 70).toFixed(3)}%/dia) · saque livre</small><span class="vv" data-live="poup"></span></div>
+  <div class="vault pig"><span class="vi">🐷</span><div class="grow"><b>Poupança</b><small>70% do CDI (+${(cdi * 70).toFixed(3)}%/dia) · saque livre</small><small class="up">🛡️ Não perde para a inflação da virada do ano e metade fica protegida em caso de falência</small><span class="vv" data-live="poup"></span></div>
     <div class="vbtns"><button class="btn sm" data-act="fixed" data-kind="poup">Guardar</button><button class="btn ghost sm" data-act="fixed" data-kind="saque">Sacar</button></div></div>
   <div class="vault cdb"><span class="vi">📄</span><div class="grow"><b>CDB</b><div class="terms">${terms('cdb')}</div><span class="vv">${money(sum('cdb'))}</span>${list('cdb')}</div>
     <div class="vbtns"><button class="btn sm" data-act="fixed" data-kind="cdb">Aplicar</button></div></div>
@@ -1881,6 +1885,7 @@ function vImoveis() {
   const k = C.mk.sectorKnown('realestate');
   return `
   <div class="wallet"><div><small>🏘️ Preço dos imóveis</small><b class="${idx >= 1 ? 'up' : 'down'}">${pct(idx - 1)}</b></div><div class="right"><small>Setor</small><b class="${wxCls(k)}t">${WX[k]} ${WXN[k]}</b></div></div>
+  <p class="hint small">🏘️ Imóveis são o investimento <b>seguro</b>: o aluguel se paga em ~2h, <b>não cai com o clima dos setores</b> nem com eventos, e o imóvel valoriza (ou desvaloriza) junto com o mercado imobiliário.</p>
   ${PROPERTIES.map((p) => {
     const n = s.props[p.id] || 0;
     const cost = p.cost * idx;

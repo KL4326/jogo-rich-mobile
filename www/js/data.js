@@ -105,8 +105,8 @@ export const COURSES = [
   { id: 'tecnico', grp: 'tecnico', name: 'Técnico em Informática', icon: '🛠️', cost: 4000, mins: 10, req: ['medio'] },
   { id: 'tec_enf', grp: 'tecnico', name: 'Técnico em Enfermagem', icon: '💉', cost: 5000, mins: 12, req: ['medio'] },
   { id: 'gastronomia', grp: 'tecnico', name: 'Gastronomia', icon: '👨‍🍳', cost: 9000, mins: 15, req: ['medio'] },
-  { id: 'policia', grp: 'tecnico', name: 'Academia de Polícia', icon: '🚓', cost: 3000, mins: 15, req: ['medio'] },
-  { id: 'bombeiro', grp: 'tecnico', name: 'Curso de Bombeiro', icon: '🚒', cost: 3000, mins: 12, req: ['medio'] },
+  { id: 'policia', grp: 'tecnico', name: 'Academia de Polícia', icon: '🚓', cost: 5000, mins: 15, req: ['medio'] },
+  { id: 'bombeiro', grp: 'tecnico', name: 'Curso de Bombeiro', icon: '🚒', cost: 4500, mins: 12, req: ['medio'] },
   { id: 'piloto', grp: 'tecnico', name: 'Escola de Aviação', icon: '🛩️', cost: 150000, mins: 45, req: ['medio'] },
   { id: 'faculdade', grp: 'faculdade', name: 'Administração', icon: '📊', cost: 35000, mins: 30, req: ['medio'] },
   { id: 'contabeis', grp: 'faculdade', name: 'Ciências Contábeis', icon: '🧮', cost: 30000, mins: 30, req: ['medio'] },
@@ -161,7 +161,7 @@ export const JOBS = [
   { id: 'recepcionista', area: 'basico', name: 'Recepcionista', icon: '🛎️', salary: 130, edu: ['medio'], lvl: 2 },
   { id: 'vendedor', area: 'basico', name: 'Vendedor(a)', icon: '🤝', salary: 180, edu: ['medio'], lvl: 3 },
   { id: 'supervisor', area: 'basico', name: 'Supervisor(a) de Loja', icon: '🏪', salary: 420, edu: ['medio'], lvl: 6 },
-  { id: 'influencer', area: 'comunicacao', name: 'Influenciador(a) Digital', icon: '🤳', salary: 350, edu: ['medio'], lvl: 5 },
+  { id: 'influencer', area: 'comunicacao', name: 'Influenciador(a) Digital', icon: '🤳', salary: 230, edu: ['medio'], lvl: 5 },
   { id: 'tec_enf', area: 'saude', name: 'Técnico(a) de Enfermagem', icon: '💉', salary: 300, edu: ['tec_enf'], lvl: 3 },
   { id: 'enfermeiro', area: 'saude', name: 'Enfermeiro(a)', icon: '👩‍⚕️', salary: 650, edu: ['enfermagem'], lvl: 5 },
   { id: 'psicologo', area: 'saude', name: 'Psicólogo(a)', icon: '🧠', salary: 750, edu: ['psicologia'], lvl: 5 },
@@ -208,9 +208,9 @@ export const JOBS = [
   { id: 'apresentador', area: 'comunicacao', name: 'Apresentador(a) de TV', icon: '📺', salary: 7500, edu: ['jornalismo', 'ingles'], lvl: 13 },
   { id: 'ator', area: 'comunicacao', name: 'Ator / Atriz de Novela', icon: '🎭', salary: 2500, edu: ['artes'], lvl: 8 },
   { id: 'estrela', area: 'comunicacao', name: 'Estrela de Cinema Internacional', icon: '🎬', salary: 14500, edu: ['artes', 'ingles'], lvl: 17 },
-  { id: 'bombeiro', area: 'seguranca', name: 'Bombeiro(a)', icon: '🚒', salary: 650, edu: ['bombeiro'], lvl: 4 },
-  { id: 'policial', area: 'seguranca', name: 'Policial', icon: '👮', salary: 700, edu: ['policia'], lvl: 4 },
-  { id: 'sargento', area: 'seguranca', name: 'Sargento', icon: '🪖', salary: 1400, edu: ['policia'], lvl: 7 },
+  { id: 'bombeiro', area: 'seguranca', name: 'Bombeiro(a)', icon: '🚒', salary: 380, edu: ['bombeiro'], lvl: 4 },
+  { id: 'policial', area: 'seguranca', name: 'Policial', icon: '👮', salary: 400, edu: ['policia'], lvl: 4 },
+  { id: 'sargento', area: 'seguranca', name: 'Sargento', icon: '🪖', salary: 950, edu: ['policia'], lvl: 7 },
   { id: 'agente_pf', area: 'seguranca', name: 'Agente da Polícia Federal', icon: '🛡️', salary: 3500, edu: ['pf'], lvl: 10 },
   { id: 'cmt_bombeiros', area: 'seguranca', name: 'Comandante dos Bombeiros', icon: '🚒', salary: 6500, edu: ['bombeiro', 'oficial'], lvl: 13 },
   { id: 'coronel', area: 'seguranca', name: 'Coronel', icon: '🎖️', salary: 7500, edu: ['policia', 'oficial'], lvl: 14 },
@@ -221,14 +221,15 @@ export const JOBS = [
 ];
 
 // Imóveis para aluguel (investimento)
+// Aluguel por dia (1 min). Retorno em ~2h, sem sofrer com o clima dos setores
 export const PROPERTIES = [
-  { id: 'kitnet', name: 'Kitnet', icon: '🚪', cost: 80000, rent: 300 },
-  { id: 'apto', name: 'Apartamento', icon: '🏢', cost: 260000, rent: 1000 },
-  { id: 'sala', name: 'Sala Comercial', icon: '🏬', cost: 650000, rent: 2600 },
-  { id: 'praia', name: 'Casa de Temporada', icon: '🏖️', cost: 1.6e6, rent: 6600 },
-  { id: 'galpao', name: 'Galpão Logístico', icon: '🏭', cost: 3.2e7, rent: 130000 },
-  { id: 'predio', name: 'Prédio Residencial', icon: '🏙️', cost: 9e7, rent: 360000 },
-  { id: 'shopping', name: 'Shopping Center', icon: '🛍️', cost: 1.2e9, rent: 4.8e6 },
+  { id: 'kitnet', name: 'Kitnet', icon: '🚪', cost: 80000, rent: 600 },
+  { id: 'apto', name: 'Apartamento', icon: '🏢', cost: 260000, rent: 2000 },
+  { id: 'sala', name: 'Sala Comercial', icon: '🏬', cost: 650000, rent: 5200 },
+  { id: 'praia', name: 'Casa de Temporada', icon: '🏖️', cost: 1.6e6, rent: 13200 },
+  { id: 'galpao', name: 'Galpão Logístico', icon: '🏭', cost: 3.2e7, rent: 260000 },
+  { id: 'predio', name: 'Prédio Residencial', icon: '🏙️', cost: 9e7, rent: 720000 },
+  { id: 'shopping', name: 'Shopping Center', icon: '🛍️', cost: 1.2e9, rent: 9.6e6 },
 ];
 
 // Bens. bonus = bônus no salário (veículos, só o melhor conta). hours = horas extras de renda offline (moradia, só a melhor conta)

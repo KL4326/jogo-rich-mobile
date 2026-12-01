@@ -304,11 +304,42 @@ export const courseReqOk = (s, c) => courseReqs(c).every((r) => s.edu.includes(r
 export function checkCourse(s) {
   if (s.course && Date.now() >= s.course.end) {
     const c = COURSES.find((x) => x.id === s.course.id);
+    const endedAt = s.course.end;
     s.edu.push(c.id);
     s.course = null;
     addXP(s, 40 + Math.round(Math.log10(c.cost) * 15));
+    // fila: o próximo curso (já pago) começa assim que o anterior termina
+    const q = s.courseQ || [];
+    while (q.length) {
+      const nid = q.shift();
+      const n = COURSES.find((x) => x.id === nid);
+      if (n && !s.edu.includes(n.id)) { s.course = { id: n.id, start: endedAt, end: endedAt + n.mins * 60_000 }; break; }
+    }
     return c;
   }
+  return null;
+}
+// ----- Fila de cursos (até 3, pagos na hora de entrar na fila) -----
+export const COURSE_Q_MAX = 3;
+const plannedEdu = (s) => [...s.edu, ...(s.course ? [s.course.id] : []), ...(s.courseQ || [])];
+export const courseQueueReqOk = (s, c) => { const e = plannedEdu(s); return courseReqs(c).every((r) => e.includes(r)) && (!c.reqAny || c.reqAny.some((r) => e.includes(r))); };
+export function queueCourse(s, id) {
+  const c = COURSES.find((x) => x.id === id); if (!c) return 'Curso não encontrado';
+  if (!s.course) return startCourse(s, id);
+  s.courseQ = s.courseQ || [];
+  if (plannedEdu(s).includes(id)) return 'Esse curso já está feito ou na fila';
+  if (s.courseQ.length >= COURSE_Q_MAX) return `A fila aceita até ${COURSE_Q_MAX} cursos`;
+  if (!courseQueueReqOk(s, c)) return 'Requisito não concluído (nem na fila)';
+  const e = spend(s, c.cost); if (e) return e;
+  s.courseQ.push(id);
+  return null;
+}
+export function unqueueCourse(s, id) {
+  const q = s.courseQ || [], i = q.indexOf(id);
+  if (i < 0) return 'Não está na fila';
+  // tira também quem dependia dele
+  const removed = q.splice(i);
+  for (const r of removed) { const c = COURSES.find((x) => x.id === r); if (c) s.cash += c.cost; }
   return null;
 }
 export function canTakeJob(s, j) {
@@ -1108,9 +1139,11 @@ export function insPremium(s, mk, id, plan) {
   const ib = incomeBreakdown(s, mk);
   const day = Math.max(60, ib.net);
   let v = 0;
-  if (id === 'auto') { const g = insVehicle(s); v = g ? g.cost * (full ? 0.012 : 0.006) : 0; }
-  if (id === 'casa') { const h = homeOf(s); v = h ? h.cost * (full ? 0.004 : 0.002) : 0; }
-  if (id === 'saude') v = salary(s) * (full ? 4 : 2);
+  // os imprevistos crescem com a sua renda, então a mensalidade também acompanha a renda
+  const byIncome = day * (full ? 2 : 0.8);
+  if (id === 'auto') { const g = insVehicle(s); v = g ? Math.max(g.cost * (full ? 0.012 : 0.006), byIncome) : 0; }
+  if (id === 'casa') { const h = homeOf(s); v = h ? Math.max(h.cost * (full ? 0.004 : 0.002), byIncome) : 0; }
+  if (id === 'saude') v = Math.max(salary(s) * (full ? 4 : 2), byIncome);
   if (id === 'vida') v = day * (full ? 2.5 : 1);
   if (id === 'cel') v = full ? 60 : 25;
   if (id === 'biz') v = grossBizProfit(s, mk) * (full ? 2.5 : 1);
@@ -1639,8 +1672,10 @@ export function solvencyTick(s, mk) {
 // O banco leiloa tudo com desconto até cobrir as dívidas
 export function declareBankruptcy(s, mk) {
   const owed = s.debt + ccOwed(s);
-  let raised = Math.max(0, s.cash) + s.poup + s.cdb.reduce((t, x) => t + x.amt, 0) + s.tes.reduce((t, x) => t + x.amt, 0);
-  s.cash = Math.min(0, s.cash); s.poup = 0; s.cdb = []; s.tes = [];
+  // a poupança é a reserva de emergência: metade dela fica protegida do leilão
+  const keepPoup = s.poup * 0.5;
+  let raised = Math.max(0, s.cash) + (s.poup - keepPoup) + s.cdb.reduce((t, x) => t + x.amt, 0) + s.tes.reduce((t, x) => t + x.amt, 0);
+  s.cash = Math.min(0, s.cash); s.poup = keepPoup; s.cdb = []; s.tes = [];
   const sold = [], fportIds = [];
   const enough = () => raised >= owed;
   // ações e cripto
