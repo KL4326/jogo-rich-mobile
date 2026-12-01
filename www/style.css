@@ -1807,3 +1807,15 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .hscast.duo .partner .avatar { height: 41cqh; }
 .hscast.duo .partner { margin-right: -9cqh; }
 .hshouse { width: 60%; }
+
+/* personagem sempre à direita, sem cobrir a casa nem o carro */
+.hscast, .hscast.duo { left: auto; right: 3%; padding: 0; justify-content: flex-end; }
+.hscast .me .avatar { height: min(54cqh, 78cqw); }
+.hscast.duo .me .avatar { height: min(46cqh, 62cqw); }
+.hscast.duo .partner .avatar { height: min(41cqh, 55cqw); }
+.hscast.duo .partner { margin-right: -10cqw; }
+.hscast::before { right: 10%; left: auto; width: 60%; margin: 0; }
+.hscar { left: 3%; bottom: 3%; font-size: min(12cqh, 22cqw); }
+.hscast .me .avatar { height: min(58cqh, 84cqw); }
+.hscast.duo .me .avatar { height: min(50cqh, 66cqw); }
+.hscast.duo .partner .avatar { height: min(45cqh, 58cqw); }
