@@ -653,7 +653,7 @@ ctx.rebirth = () => {
   return r;
 };
 
-let lastLevel = 0;
+let lastLevel = 0, lastAchCheck = Date.now();
 function timersCheck() {
   const s = ctx.s;
   const done = G.checkCourse(s);
@@ -676,6 +676,7 @@ function tick() {
   if (dt > 0) G.accrue(s, mk, dt);
   if (mk.update(now)) UI.onMarketTick();
   if (now - lastSeasonCheck > 3000) { lastSeasonCheck = now; seasonCheck(); solvencyCheck(); exclCheck(); }
+  if (now - lastAchCheck > 60_000) { lastAchCheck = now; afterAction(); } // conquistas que dependem de tempo
   const lv = G.checkLove(s);
   if (lv) {
     if (lv.broke) { notify('💔', `<b>${esc(lv.broke)}</b> foi embora… o carinho acabou.`); UI.toast(`💔 ${lv.broke} foi embora… o carinho acabou.`, 'err'); }

@@ -481,12 +481,14 @@ const propCount = (s) => Object.values(s.props).reduce((a, b) => a + b, 0);
 const hasCrypto = (s) => CRYPTOS.some((c) => s.port[c.sym] && s.port[c.sym].q > 0);
 const sectorsHeld = (s) => new Set(ASSETS.filter((a) => s.port[a.sym] && s.port[a.sym].q > 0).map((a) => a.sector)).size;
 
+// Condição que precisa durar um tempo (evita depositar/sacar ou emprestar/quitar no mesmo minuto)
+function heldFor(s, key, ok, mins) { s.held = s.held || {}; if (!ok) { s.held[key] = 0; return false; } s.held[key] = s.held[key] || Date.now(); return Date.now() - s.held[key] >= mins * 60_000; }
 export const ACHIEVEMENTS = [
   { id: 'estudo1', icon: '📘', name: 'De volta aos estudos', desc: 'Conclua seu primeiro curso', test: (s) => s.edu.length >= 1 },
   { id: 'emprego', icon: '💼', name: 'Carteira assinada', desc: 'Troque de emprego', test: (s) => s.job !== (s.startJob || 'entregador') },
-  { id: 'empresa1', icon: '🥟', name: 'Empreendedor', desc: 'Abra sua primeira empresa', test: (s) => bizCount(s) >= 1 },
+  { id: 'empresa1', icon: '🥟', name: 'Primeiro Negócio', desc: 'Abra seu primeiro negócio', test: (s) => bizCount(s) >= 1 },
   { id: 'empresa3', icon: '🏪', name: 'Grupo empresarial', desc: 'Tenha 3 tipos de empresa', test: (s) => bizCount(s) >= 3 },
-  { id: 'empresa6', icon: '🏭', name: 'Conglomerado', desc: 'Tenha 6 tipos de empresa', test: (s) => bizCount(s) >= 6 },
+  { id: 'empresa6', icon: '🏭', name: 'Rede de Negócios', desc: 'Tenha 6 tipos de negócio', test: (s) => bizCount(s) >= 6 },
   { id: 'empresa12', icon: '🌐', name: 'Império total', desc: 'Tenha todos os tipos de negócio', test: (s) => bizCount(s) >= BUSINESSES.length },
   { id: 'niveis100', icon: '⬆️', name: 'Expansão', desc: 'Some 100 níveis em empresas', test: (s) => bizLevels(s) >= 100 },
   { id: 'niveis500', icon: '🚀', name: 'Expansão agressiva', desc: 'Some 500 níveis em empresas', test: (s) => bizLevels(s) >= 500 },
@@ -500,7 +502,7 @@ export const ACHIEVEMENTS = [
   { id: 'diversif', icon: '🧺', name: 'Não coloque os ovos na mesma cesta', desc: 'Tenha ações de 5 setores diferentes', test: (s) => sectorsHeld(s) >= 5 },
   { id: 'cripto', icon: '🪙', name: 'To the moon', desc: 'Compre uma criptomoeda', test: hasCrypto },
   { id: 'divs', icon: '💸', name: 'Vivendo de dividendos', desc: 'Receba R$ 100 mil em dividendos', test: (s) => s.stats.divs >= 1e5 },
-  { id: 'reserva', icon: '🐷', name: 'Reserva de emergência', desc: 'Tenha R$ 50 mil na poupança', test: (s) => s.poup >= 5e4 },
+  { id: 'reserva', icon: '🐷', name: 'Reserva de emergência', desc: 'Mantenha R$ 50 mil na poupança por 30 min', test: (s) => heldFor(s, 'poupT', s.poup >= 5e4, 30) },
   { id: 'tesouro', icon: '🏛️', name: 'Pensando no futuro', desc: 'Invista no Tesouro', test: (s) => s.tes.length > 0 },
   { id: 'imovel1', icon: '🔑', name: 'Senhorio', desc: 'Compre um imóvel para alugar', test: (s) => propCount(s) >= 1 },
   { id: 'imovel10', icon: '🏙️', name: 'Barão imobiliário', desc: 'Tenha 10 imóveis alugados', test: (s) => propCount(s) >= 10 },
@@ -509,13 +511,13 @@ export const ACHIEVEMENTS = [
   { id: 'mansao', icon: '🏰', name: 'Vida de rico', desc: 'Compre uma mansão', test: (s) => ['mansao', 'fazenda', 'mansaopraia', 'castelo', 'ilha', 'lua'].some((g) => s.goods[g]) },
   { id: 'jato', icon: '🛩️', name: 'Ponte aérea', desc: 'Compre um jatinho', test: (s) => !!s.goods.jato },
   { id: 'ilha', icon: '🏝️', name: 'Dono do paraíso', desc: 'Compre uma ilha particular', test: (s) => !!s.goods.ilha },
-  { id: 'emprestimo', icon: '🏦', name: 'Alavancado', desc: 'Pegue um empréstimo', test: (s) => s.stats.loans >= 1 },
+  { id: 'emprestimo', icon: '🏦', name: 'Alavancado', desc: 'Fique com um empréstimo por 10 min', test: (s) => heldFor(s, 'debtT', s.stats.loans >= 1 && s.debt >= 1, 10) },
   { id: 'ceo', icon: '🏆', name: 'Topo da carreira', desc: 'Torne-se CEO', test: (s) => s.job === 'ceo' },
   { id: 'doutor', icon: '🎓', name: 'Doutor(a)', desc: 'Conclua um doutorado', test: (s) => s.edu.includes('doutorado') },
   { id: 'juiz', icon: '⚖️', name: 'Meritíssimo(a)', desc: 'Torne-se juiz(a)', test: (s) => s.job === 'juiz' || s.job === 'desembargador' },
   { id: 'jaleco', icon: '🩺', name: 'De jaleco', desc: 'Torne-se médico(a)', test: (s) => ['medico', 'cirurgiao'].includes(s.job) },
   { id: 'espaco', icon: '👩‍🚀', name: 'Rumo às estrelas', desc: 'Torne-se astronauta', test: (s) => s.job === 'astronauta' },
-  { id: 'mil', icon: '💵', name: 'Primeiros mil', desc: 'Patrimônio de R$ 10 mil', test: (s) => s.peakNW >= 1e4 },
+  { id: 'mil', icon: '💵', name: 'Primeiros 10 mil', desc: 'Patrimônio de R$ 10 mil', test: (s) => s.peakNW >= 1e4 },
   { id: 'milhao', icon: '💰', name: 'Milionário', desc: 'Patrimônio de R$ 1 milhão', test: (s) => s.peakNW >= 1e6 },
   { id: 'bilhao', icon: '🤑', name: 'Bilionário', desc: 'Patrimônio de R$ 1 bilhão', test: (s) => s.peakNW >= 1e9 },
   { id: 'trilhao', icon: '👑', name: 'Trilionário', desc: 'Patrimônio de R$ 1 trilhão', test: (s) => s.peakNW >= 1e12 },
@@ -536,7 +538,7 @@ export const ACHIEVEMENTS = [
   { id: 'cartao1', icon: '💳', name: 'Passa no crédito', desc: 'Faça uma compra no cartão', test: (s) => (s.stats.cardUse || 0) >= 1 },
   { id: 'fundador', icon: '🏢', name: 'Fundador(a)', desc: 'Funde sua própria empresa', test: (s) => !!s.corp || (s.companies || []).length >= 1 },
   { id: 'ipo', icon: '🔔', name: 'Toque do sino', desc: 'Abra o capital da sua empresa na bolsa', test: (s) => (!!s.corp && !!s.corp.ipoAt) || (s.companies || []).some((c) => c.ipoAt) },
-  { id: 'empresario', icon: '🏭', name: 'Empreendedor(a)', desc: 'Crie uma empresa num segmento', test: (s) => (s.companies || []).length >= 1 },
+  { id: 'empresario', icon: '🏭', name: 'Fundador(a)', desc: 'Crie sua própria empresa (Minhas Empresas)', test: (s) => (s.companies || []).length >= 1 },
   { id: 'lancamento', icon: '🚀', name: 'Lançamento!', desc: 'Lance um produto da sua empresa', test: (s) => (s.companies || []).some((c) => c.products.length) },
   { id: 'conglomerado', icon: '🌐', name: 'Conglomerado', desc: 'Tenha 3 empresas ao mesmo tempo', test: (s) => (s.companies || []).length >= 3 },
   { id: 'vendeu_jogador', icon: '🛒', name: 'Marca famosa', desc: 'Venda um produto para outro jogador', test: (s) => (s.stats.pSales || 0) >= 1 },
