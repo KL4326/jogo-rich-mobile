@@ -493,6 +493,19 @@ export const HAND_ITEMS = {
     <path d="M152,188 Q158,194 153,203" stroke="${shade(skin, 0.88)}" stroke-width="5" fill="none" stroke-linecap="round"/>
     <path d="M152,188 Q158,194 153,203" stroke="${shade(skin, 0.7)}" stroke-width="1" fill="none" opacity=".6"/>
   </g>`,
+  // Espada viva coberta de escamas, enrolada em faixas, apoiada no ombro (cabo na mão)
+  samehada: (skin, id) => { const X0 = 152, Y0 = 72; return `<g class="handitem">
+    <defs><linearGradient id="${id}sh" x1="0" x2="1"><stop offset="0" stop-color="#5a8fb0"/><stop offset=".5" stop-color="#3d6a8a"/><stop offset="1" stop-color="#25465e"/></linearGradient></defs>
+    <path d="M148,180 L146,74 Q160,58 176,70 L178,100 Q170,108 172,120 L170,182 Z" fill="url(#${id}sh)" stroke="#1d3446" stroke-width="2"/>
+    ${Array.from({ length: 9 }, (_, r) => Array.from({ length: 3 }, (_, c) => `<path d="M${X0 + c * 7 + (r % 2) * 3.5},${Y0 + r * 8} q3.5,6 7,0" fill="none" stroke="#9fd0e8" stroke-width="1.6"/>`).join('')).join('')}
+    <path d="M147,96 L176,90 M147,124 L172,118 M148,152 L171,146" stroke="#e9e2cf" stroke-width="5" opacity=".9"/>
+    <path d="M147,96 L176,90 M147,124 L172,118 M148,152 L171,146" stroke="#c9bfa6" stroke-width="1" fill="none"/>
+    <rect x="150" y="180" width="17" height="10" rx="3" fill="#2a2a33"/>
+    <rect x="154" y="188" width="9" height="26" rx="3" fill="#3a2a5a"/><path d="M154,194 l9,4 M154,202 l9,4" stroke="#7a5ac8" stroke-width="1.6"/>
+    <circle cx="158.5" cy="216" r="5" fill="#d9d0bf" stroke="#8a826f" stroke-width="1.4"/><circle cx="157" cy="215" r="1" fill="#333"/><circle cx="160" cy="215" r="1" fill="#333"/>
+    <path d="M144,195 Q144,189 150,189 L159,189 Q163,190 163,195 L163,207 Q162,212 157,212 L150,212 Q144,212 144,207 Z" fill="${skin}"/>
+    <path d="M146,196 h14 M146,201 h14 M146,206 h13" stroke="${shade(skin, 0.72)}" stroke-width="1.2" stroke-linecap="round"/>
+  </g>`; },
   // Caderno preto segurado ao lado do corpo, com a capa virada para quem olha
   deathnote: (skin, id) => `<g class="handitem">
     <defs><radialGradient id="${id}dz"><stop offset="0" stop-color="#b46bff" stop-opacity=".55"/><stop offset="1" stop-color="#6a1bff" stop-opacity="0"/></radialGradient>
@@ -513,6 +526,19 @@ export const HAND_ITEMS = {
 
 // ===== Arte dos itens exclusivos (para vitrines e cartões) =====
 export const EXCL_ART = {
+  samehada: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <defs><radialGradient id="xsz"><stop offset="0" stop-color="#7fe0ff" stop-opacity=".7"/><stop offset="1" stop-color="#2a8fe0" stop-opacity="0"/></radialGradient>
+      <linearGradient id="xsh" x1="0" x2="1"><stop offset="0" stop-color="#6aa3c4"/><stop offset=".5" stop-color="#3d6a8a"/><stop offset="1" stop-color="#25465e"/></linearGradient></defs>
+    <circle cx="50" cy="50" r="46" fill="url(#xsz)"/>
+    <g transform="rotate(35 50 50)">
+      <path d="M41,74 L39,14 Q50,4 62,12 L63,32 Q57,38 59,46 L58,74 Z" fill="url(#xsh)" stroke="#1d3446" stroke-width="2"/>
+      ${Array.from({ length: 7 }, (_, r) => Array.from({ length: 3 }, (_, c) => `<path d="M${41 + c * 7 + (r % 2) * 3},${16 + r * 8} q3.5,5 7,0" fill="none" stroke="#a9dcf0" stroke-width="1.5"/>`).join('')).join('')}
+      <path d="M40,30 L62,26 M40,50 L60,46" stroke="#e9e2cf" stroke-width="4.5"/>
+      <rect x="43" y="74" width="13" height="7" rx="2" fill="#2a2a33"/><rect x="46" y="80" width="7" height="14" rx="2" fill="#3a2a5a"/>
+      <circle cx="49.5" cy="96" r="4" fill="#d9d0bf" stroke="#8a826f"/>
+    </g>
+    <path class="xzap" d="M14,30 q4,-8 8,0 q-4,6 -8,0 Z" fill="#7fe0ff"/><path class="xzap z2" d="M82,70 q4,-8 8,0 q-4,6 -8,0 Z" fill="#7fe0ff"/>
+  </svg>`,
   deathnote: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
     <defs><radialGradient id="xdz"><stop offset="0" stop-color="#b46bff" stop-opacity=".7"/><stop offset="1" stop-color="#6a1bff" stop-opacity="0"/></radialGradient>
       <linearGradient id="xdc" x1="0" x2="1"><stop offset="0" stop-color="#34343e"/><stop offset=".5" stop-color="#15151a"/><stop offset="1" stop-color="#050507"/></linearGradient></defs>

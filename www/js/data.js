@@ -537,6 +537,9 @@ export const EXCLUSIVES = [
   // Ano 26 (de 28/11 17h10 a 01/12 17h10, horário de Brasília)
   { id: 'deathnote', name: 'Death Note', sub: 'O caderno da morte', icon: '📓', fx: '💀', tag: 'Lenda sombria', cost: 5e16, needRebirth: true,
     start: 1795896600000, end: 1796155800000, bonus: { all: 0.3 }, prestige: 60000, xp: 150000, desc: '+30% em toda a sua renda, para sempre' },
+  // Ano 27 (de 01/12 17h10 a 04/12 17h10, horário de Brasília)
+  { id: 'samehada', name: 'Samehada', sub: 'A espada viva de escamas de tubarão', icon: '🦈', fx: '💧', tag: 'Lenda ninja', cost: 7.5e16, needRebirth: true,
+    start: 1796155800000, end: 1796415000000, bonus: { all: 0.35 }, prestige: 90000, xp: 250000, desc: '+35% em toda a sua renda, para sempre' },
 ];
 export const EXCL = Object.fromEntries(EXCLUSIVES.map((x) => [x.id, x]));
 
