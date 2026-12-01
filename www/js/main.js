@@ -115,7 +115,7 @@ function profileOf(s) {
     job: s.job, home: home ? home.icon : '🏚️', updated: Date.now(),
     corp: s.corp ? { name: s.corp.name, ticker: s.corp.ticker, float: s.corp.float, price: G.corpPrice(s, mk), profit: G.grossBizProfit(s, mk) } : null,
     look: s.look || null, partner: s.love ? { name: s.love.partner.name, look: s.love.partner.look, stage: s.love.stage } : null,
-    trips: Object.keys(s.trips || {}).length, ctrl: G.controlled(s), jobName: (JOBS.find((j) => j.id === s.job) || {}).name, jobIcon: (JOBS.find((j) => j.id === s.job) || {}).icon,
+    trips: Object.keys(s.trips || {}).length, vip: G.boostUntil(s) ? 1 : 0, ctrl: G.controlled(s), jobName: (JOBS.find((j) => j.id === s.job) || {}).name, jobIcon: (JOBS.find((j) => j.id === s.job) || {}).icon,
     yr: (s.season || {}).year || 0, grow: Math.round(G.seasonGrow(s, mk)), pct: Math.round(G.seasonPct(s, mk) * 10) / 10,
     lastYr: (s.lastSeason || {}).year || 0, lastGrow: Math.round((s.lastSeason || {}).grow || 0), lastPct: Math.round(((s.lastSeason || {}).pct || 0) * 10) / 10,
     wear: s.wear || 0, rb: G.seasonCat(s) === 'rb', lastRb: !!(s.lastSeason || {}).rb, lastNw: Math.round((s.lastSeason || {}).nw || 0),
@@ -540,6 +540,12 @@ function loanNotice(id, d) {
 }
 // ===== Loja de Apps =====
 // salva na nuvem na hora (operações com dinheiro não podem se perder se o jogador trocar de aparelho)
+ctx.grantBoost = async (uid, n) => {
+  if (ctx.uid !== G.CREATOR) return 'Só o Criador pode liberar aceleradores';
+  if (uid === ctx.uid) { G.addBoost(ctx.s, n); afterAction(); UI.render(); return null; }
+  try { await Cloud.withTimeout(Cloud.sendPix(ctx.uid, ctx.s.name, uid, 1, `Acelerador VIP x${n}`, { kind: 'boost', n }), 10000); } catch (e) { return 'Não foi possível enviar agora'; }
+  return null;
+};
 ctx.saveNow = () => { G.save(ctx.s); pushCloud(true).catch(() => {}); };
 ctx.apps = {}; let appsAt = 0, appsLoading = null;
 // lê a lista de apps no máximo a cada 3 min (economiza o banco de dados); force = depois de salvar o próprio app
@@ -650,6 +656,19 @@ async function claimOne(id) {
         UI.toast(`📣 OPA: <b>${esc(t.fromName)}</b> recomprou suas ações! +${money(t.amount)}`, 'gold');
         notify('📣', `<b>${esc(t.fromName)}</b> fez uma OPA e recomprou suas ações (${esc(t.desc || '')}): <b class="up">+${money(t.amount)}</b>.`);
         afterAction(); UI.render(); pushCloud().catch(() => {});
+        pendingPix.delete(id);
+        return;
+      }
+      if (t.kind === 'boost') {
+        // ⚡ acelerador VIP: só vale se vier do Criador do jogo
+        if (t.from === G.CREATOR) {
+          ctx.s.cash -= t.amount;
+          const n = Math.max(1, Math.min(48, Math.floor(t.n || 1)));
+          const b = G.addBoost(ctx.s, n);
+          UI.toast(`⚡ Acelerador VIP ativado! Toda a sua renda em <b>2x</b> por ${n * G.BOOST.mins} min`, 'gold'); UI.confetti();
+          notify('⚡', `Você recebeu <b>${n}</b> acelerador(es) VIP: <b>2x em toda a renda</b> até ${new Date(b.until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`);
+          afterAction(); UI.render(); ctx.saveNow();
+        }
         pendingPix.delete(id);
         return;
       }

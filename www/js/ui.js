@@ -493,6 +493,16 @@ const handlers = {
   unbranch: (d) => confirmBox('Fechar uma filial? Você perde o investimento dela, mas para de pagar o aluguel. Útil em crise do setor.', () => { if (act(() => G.closeBranch(C.s, d.id))) { toast('🏚️ Filial fechada', 'ok'); keepScroll(render); } }),
   hand: (d) => { const on = !(C.s.look && C.s.look.hand === d.id); if (act(() => G.toggleHand(C.s, d.id))) { toast(on ? `${EXCL[d.id].icon} Agora seu personagem está segurando o <b>${esc(EXCL[d.id].name)}</b>!` : '🎒 Item guardado', on ? 'gold' : 'ok'); render(); } },
   buyexcl: (d, el) => { const x = EXCL[d.id]; confirmBox(`Comprar <b>${x.icon} ${esc(x.name)}</b> por <b>${money(x.cost)}</b>?<br>${esc(x.desc)} · +${fmt(x.prestige)} de prestígio · +${fmt(x.xp)} XP.<br><small>Pago só com dinheiro. Depois que o tempo acabar, ninguém mais consegue comprar.</small>`, () => { if (act(() => G.buyExclusive(C.s, d.id))) { closeModal(); confetti(); setTimeout(confetti, 500); toast(`${x.icon} <b>${esc(x.name)}</b> é seu! Item exclusivo!`, 'gold'); render(); } }); },
+  boostto: (d) => { ui.boostTo = d.u; keepScroll(render); },
+  boostgo: async (d) => {
+    if (!ui.boostTo) return toast('⚠️ Escolha o jogador', 'err');
+    const uid = ui.boostTo === 'me' ? C.uid : ui.boostTo, n = +d.n;
+    const name = ui.boostTo === 'me' ? 'você' : (C.friends[uid] || {}).name;
+    confirmBox(`Liberar <b>${n} acelerador(es) VIP</b> (2x em toda a renda por ${n * G.BOOST.mins} min) para <b>${esc(name || '?')}</b>?`, async () => {
+      const e = await C.grantBoost(uid, n); if (e) return toast('⚠️ ' + e, 'err');
+      closeModal(); toast(`⚡ Acelerador liberado para ${esc(name)}!`, 'gold'); ui.boostTo = null; keepScroll(render);
+    });
+  },
   crcash: (d, el) => {
     if (C.uid !== G.CREATOR) return;
     const v = d.v ? +d.v : parseFloat(($('#crval') || {}).value);
@@ -762,6 +772,9 @@ function creatorTools() {
   return `<div class="box col crtools"><b>🧪 Ferramentas do Criador</b><small class="muted">Só aparece na sua conta. Você está fora da disputa do ranking.</small>
     <div class="quick">${amts.map(([v, n]) => `<button class="chipbtn" data-act="crcash" data-v="${v}">+ ${n}</button>`).join('')}</div>
     <div class="lrow"><input id="crval" type="number" inputmode="numeric" placeholder="Outro valor (R$)"><button class="btn sm" data-act="crcash">Adicionar</button></div>
+    <div class="crboost"><b>⚡ Liberar acelerador VIP</b><small class="muted">2x em toda a renda por ${G.BOOST.mins} min (cada um soma +${G.BOOST.mins} min). Para quem te pagou por Pix fora do jogo.</small>
+      <div class="exfriends">${[['me', { name: 'Eu', look: C.s.look }], ...C.s.friends.map((u) => [u, C.friends[u]]).filter(([, p]) => p)].map(([u, p]) => `<button class="exfr ${ui.boostTo === u ? 'on' : ''}" data-act="boostto" data-u="${u}">${avatarSVG(p.look, { size: 50 })}<b>${esc(p.name)}</b></button>`).join('')}</div>
+      <div class="quick">${[1, 2, 4].map((n) => `<button class="chipbtn" data-act="boostgo" data-n="${n}">⚡ ${n}x (${n * G.BOOST.mins} min)</button>`).join('')}</div></div>
     <div class="quick">${[[1000, '1 mil'], [10000, '10 mil']].map(([v, n]) => `<button class="chipbtn" data-act="crprest" data-v="${v}">✨ + ${n} prestígio</button>`).join('')}<button class="chipbtn" data-act="crprest" data-v="0">✨ Zerar prestígio de teste</button></div></div>`;
 }
 
@@ -1486,6 +1499,7 @@ function homeStage() {
       <button class="hschip" data-act="season">📅 Ano <b data-live="year"></b> · <span data-live="yearleft"></span></button>
       <button class="hschip" data-act="flow">📊 <b class="up" data-live="inc"></b> <b class="down" data-live="exp"></b></button>
       <button class="hschip" data-act="status">${G.statusOf(s).icon} ${G.statusOf(s).name}</button>
+      ${G.boostUntil(s) ? `<button class="hschip vipboost" data-act="flow">⚡ 2x renda · <b data-live="boostleft"></b></button>` : ''}
       ${course ? `<button class="hschip" data-act="tab" data-tab="vida" data-sub="carreira">${course.icon} <span data-live="coursetime"></span></button>` : ''}
       ${trip ? `<button class="hschip">✈️ ${esc(trip.name)} · <b data-live="triptime"></b></button>` : ''}
       ${buffs.map((x) => { const b = BUSINESSES.find((y) => y.id === x.id); return `<button class="hschip ${x.mult > 1 ? 'good' : 'bad'}" data-act="tab" data-tab="empresas">${b ? b.icon : '🏭'} ${x.mult > 1 ? 'x' + x.mult : '½'} · ${dur(x.until - now)}</button>`; }).join('')}
@@ -1612,6 +1626,7 @@ function flowHTML() {
   return rows.map(([n, v]) => `<div class="fr"><span>${n}</span><b class="${v < 0 ? 'down' : 'up'}">${v < 0 ? '-' : '+'}${money(Math.abs(v))}</b></div>`).join('') +
     `<div class="fr total"><span>Sobra por dia</span><b class="${ib.net < 0 ? 'down' : 'up'}">${money(ib.net)}</b></div>` +
     (G.lifeMult(C.s) > 1 ? `<div class="fr"><span>😊 Felicidade e descanso</span><b>+${Math.round((G.lifeMult(C.s) - 1) * 100)}%</b></div>` : '') +
+    (G.boostUntil(C.s) ? `<div class="fr"><span>⚡ Acelerador VIP (mais ${dur(G.boostUntil(C.s) - Date.now())})</span><b class="up">2x</b></div>` : '') +
     `<div class="fr"><span>⭐ Bônus de nível</span><b>+${Math.round(LEVEL_BONUS * 100 * (G.level(C.s) - 1))}%</b></div>` +
     (G.isBankrupt(C.s) ? '<div class="fr"><span>💀 Falido(a)</span><b class="down">−30%</b></div>' : '') +
     (C.s.adj && C.s.adj.wage > 1.001 ? `<div class="fr"><span>📈 Reajustes acumulados (renascer zera)</span><b class="down">salários +${Math.round((C.s.adj.wage - 1) * 100)}% · seguros +${Math.round((C.s.adj.ins - 1) * 100)}% · manutenção +${Math.round((C.s.adj.manut - 1) * 100)}%</b></div>` : '') +
@@ -2178,7 +2193,7 @@ function vRanking() {
   ${creator && !creator.loading && !yearMode ? creatorCard(creator, false) : ''}
   ${yearMode ? seasonBoards(cy) : `<div class="stage"><i class="spot s1"></i><i class="spot s2"></i><i class="spot s3"></i><div class="podium">${pod.map((p, i) => p && !p.loading ? `<div class="pcol ${cls[i]} ${p.me ? 'me' : ''}"><div class="pav2" ${p.me ? '' : `data-act="friend" data-id="${p.id}"`}>${i === 1 ? '<i class="halo"></i><span class="crown">👑</span><i class="spark k1">✦</i><i class="spark k2">✦</i><i class="spark k3">✧</i>' : ''}${avatarSVG(p.look, { size: i === 1 ? 110 : 90 })}${p.online || p.me ? '<i class="on"></i>' : ''}</div><b>${esc(p.n)}</b><small>${yearMode ? pctTxt(p.w) : money(p.w)}</small><div class="pbar"><span>${medal[i]}</span><em>${[2, 1, 3][i]}</em></div></div>` : `<div class="pcol empty ${cls[i]}"><div class="pbar"><em>${[2, 1, 3][i]}</em></div></div>`).join('')}</div><div class="stagefloor"></div></div>
   <div class="ranklist">${all.map((p, i) => `<div class="rank ${p.me ? 'me' : ''}" ${p.me || p.loading || p.stranger ? '' : `data-act="friend" data-id="${p.id}"`}><span class="pos">${i + 1}º</span><span class="rav">${p.loading ? '' : avatarSVG(p.look, { size: 52 })}</span>
-      <div class="grow"><b>${p.home || ''} ${esc(p.n)}${p.me ? ' (você)' : ''}${((p.me ? Object.keys(s.excl || {}) : (C.friends[p.id] || {}).excl) || []).map((id) => (EXCL[id] ? ` <span class="exclmini">${EXCL[id].icon}</span>` : '')).join('')}${(p.me ? s.titles : (C.friends[p.id] || {}).titles) ? ` <span class="club">🏆${p.me ? s.titles : C.friends[p.id].titles}</span>` : ''}</b>${p.loading ? '' : `<small>⭐${p.l} · 💳${CARDS[p.c].name} · 🎖️${p.a} · ${G.STATUS[G.statusIdx(p.p || 0)].icon}${fmt(p.p)}${G.STATUS[G.statusIdx(p.p || 0)].club ? ' · <span class="club">👑 Clube</span>' : ''}</small><small class="${p.online || p.me ? 'up' : ''}">${p.me ? '🟢 você' : p.online ? '🟢 jogando agora' : '⚪ visto ' + ago(p.t)} · ${p.net >= 0 ? '+' : ''}${fmt(p.net || 0)}/dia</small>`}</div>
+      <div class="grow"><b>${p.home || ''} ${esc(p.n)}${p.me ? ' (você)' : ''}${((p.me ? Object.keys(s.excl || {}) : (C.friends[p.id] || {}).excl) || []).map((id) => (EXCL[id] ? ` <span class="exclmini">${EXCL[id].icon}</span>` : '')).join('')}${(p.me ? G.boostUntil(s) : (C.friends[p.id] || {}).vip) ? ' <span class="vipmark" title="Acelerador VIP ativo">⚡VIP</span>' : ''}${(p.me ? s.titles : (C.friends[p.id] || {}).titles) ? ` <span class="club">🏆${p.me ? s.titles : C.friends[p.id].titles}</span>` : ''}</b>${p.loading ? '' : `<small>⭐${p.l} · 💳${CARDS[p.c].name} · 🎖️${p.a} · ${G.STATUS[G.statusIdx(p.p || 0)].icon}${fmt(p.p)}${G.STATUS[G.statusIdx(p.p || 0)].club ? ' · <span class="club">👑 Clube</span>' : ''}</small><small class="${p.online || p.me ? 'up' : ''}">${p.me ? '🟢 você' : p.online ? '🟢 jogando agora' : '⚪ visto ' + ago(p.t)} · ${p.net >= 0 ? '+' : ''}${fmt(p.net || 0)}/dia</small>`}</div>
       <div class="right"><b class="${yearMode ? (p.w >= 0 ? 'up' : 'down') : ''}">${p.loading ? '…' : yearMode ? pctTxt(p.w) : money(p.w)}</b>${p.me ? '' : p.stranger ? (p.tag && !(s.sent || {})[p.id] ? `<button class="lnk" data-act="invitetag" data-tag="${esc(p.tag)}">+ convidar</button>` : (s.sent || {})[p.id] ? '<small class="muted">convidado</small>' : '') : global ? '' : `<button class="lnk" data-act="delfriend" data-id="${p.id}">remover</button>`}</div></div>`).join('')}</div>
   ${all.length > 6 ? `<small class="muted center rkcount">${all.length} jogadores · role a lista para ver todos ↕️</small>` : ''}`}
   ${s.friends.length || global || yearMode ? '' : '<p class="muted center">Ainda só você aqui! Adicione a família pela tag 👇</p>'}
@@ -2268,6 +2283,7 @@ function liveValue(key) {
     case 'ccavail': return money(G.ccAvail(s));
     case 'ccclose': return s.cc ? dur(s.cc.nextClose - Date.now()) : '30:00';
     case 'insnext': return C.s.insNext && Object.keys(C.s.ins || {}).length ? dur(C.s.insNext - Date.now()) : '—';
+    case 'boostleft': return dur(Math.max(0, G.boostUntil(s) - Date.now()));
     case 'coursetime': return s.course ? '⏱️ ' + dur(s.course.end - Date.now()) : '';
     case 'nextblock': return dur(mk.msToNextBlock());
     case 'price': return price(mk.price(arg));

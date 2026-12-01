@@ -266,13 +266,24 @@ export function die(s, mk) {
 }
 
 // Renda e gastos por dia de jogo, detalhado
+// ===== ⚡ Aceleradores VIP (liberados pelo Criador) =====
+export const BOOST = { mult: 2, mins: 30 };
+export const boostUntil = (s) => (s.boost && s.boost.until > Date.now() ? s.boost.until : 0);
+export const boostMult = (s) => (boostUntil(s) ? BOOST.mult : 1);
+// cada acelerador soma +30 min (se já tiver um ativo, estende)
+export function addBoost(s, n = 1) {
+  const now = Date.now();
+  s.boost = { until: Math.max(now, boostUntil(s)) + n * BOOST.mins * 60_000, total: ((s.boost || {}).total || 0) + n };
+  return s.boost;
+}
 export function incomeBreakdown(s, mk) {
-  const sal = salary(s);
+  const bm = boostMult(s); // ⚡ acelerador VIP
+  const sal = salary(s) * bm;
   const salVeh = sal - sal / (1 + vehicleBonus(s)); // parte do salário que vem do veículo
   const salLend = sal - sal / (1 + legendBonus(s)); // parte que vem da skin lendária
   const bizGross = BUSINESSES.reduce((t, b) => t + bizProfit(s, b, mk), 0);
-  const biz = bizGross * (1 - corpFloat(s)); // a fatia vendida na bolsa vai para os acionistas
-  const rent = PROPERTIES.reduce((t, p) => t + (s.props[p.id] || 0) * p.rent, 0) * levelMult(s);
+  const biz = bizGross * (1 - corpFloat(s)) * bm; // a fatia vendida na bolsa vai para os acionistas
+  const rent = PROPERTIES.reduce((t, p) => t + (s.props[p.id] || 0) * p.rent, 0) * levelMult(s) * bm;
   let divs = familyDivs(s);
   for (const a of ASSETS) {
     const h = s.port[a.sym];
@@ -282,7 +293,7 @@ export function incomeBreakdown(s, mk) {
   const juros = s.poup * cdi * 0.7 + s.cdb.reduce((t, x) => t + x.amt * fixedRate('cdb', x), 0) * cdi + s.tes.reduce((t, x) => t + x.amt * fixedRate('tes', x), 0) * cdi;
   const moradia = homeOf(s) ? 0 : RENT_NO_HOME;
   const manut = allOwned(s).reduce((t, g) => t + g.cost * 0.0002, 0) * adj(s, 'manut');
-  const comp = compIncome(s, mk); // lucro (ou prejuízo) das suas empresas, já sem a parte dos acionistas
+  const comp0 = compIncome(s, mk), comp = comp0 > 0 ? comp0 * bm : comp0; // lucro (ou prejuízo) das suas empresas, já sem a parte dos acionistas
   const loan = (s.debt + (s.rot || 0)) * LOAN_RATE;
   // 🦁 Impostos: IR progressivo sobre a renda do trabalho/negócios, IPVA/IPTU sobre bens e imóveis, fortuna acima de R$ 1 bi
   const ir = incomeTax(sal + biz + rent + Math.max(0, comp));
