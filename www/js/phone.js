@@ -5,8 +5,8 @@ import * as Cloud from './cloud.js';
 import * as G from './game.js';
 import * as A from './audio.js';
 import { avatarSVG } from './avatar.js';
-import { TRIPS, GOODS } from './data.js';
-import { toast, esc, ago } from './ui.js';
+import { TRIPS, GOODS, LOAN_RATE, UNLOCKS } from './data.js';
+import { toast, esc, ago, money, bigCard } from './ui.js';
 
 const MAX_PHOTOS = 30, MAX_POSTS = 30;
 const FILTERS = [['', 'Normal'], ['quente', 'Quente'], ['pb', 'P&B'], ['vintage', 'Vintage'], ['neon', 'Neon'], ['frio', 'Frio']];
@@ -84,6 +84,7 @@ function stopFeed() { if (st.offFeed) { st.offFeed(); st.offFeed = null; } }
 function stopMsgs() { if (st.offMsgs) { st.offMsgs(); st.offMsgs = null; } st.chat = null; }
 
 function go(a, d = {}) {
+  if (a === 'banco' && !d.k) st.bk = 'inicio';
   if (a !== 'chat') stopMsgs();
   if (a !== 'vitrine' && a !== 'post' && a !== 'pview') stopFeed();
   app = a;
@@ -96,10 +97,10 @@ function go(a, d = {}) {
 function draw() {
   if (!el) return;
   $('.pclock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  const v = { home, camera, galeria, papo, chat, vitrine, post, pview }[app] || home;
+  const v = { home, camera, galeria, papo, chat, vitrine, post, pview, banco, loja }[app] || home;
   const scr = $('.pscreen');
   scr.className = 'pscreen app-' + app;
-  $('.pframe').classList.toggle('lt', !['home', 'camera'].includes(app));
+  $('.pframe').classList.toggle('lt', !['home', 'camera', 'banco'].includes(app));
   scr.innerHTML = v();
   if (app === 'chat') { const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight; }
   if (app === 'pview' && st.pvBottom) { st.pvBottom = false; scr.scrollTop = scr.scrollHeight; }
@@ -110,10 +111,74 @@ const needNet = (t) => `${bar(t)}<div class="pempty">📡<p>Esse app precisa de 
 // ---------- tela inicial ----------
 function home() {
   const n = unread();
-  const apps = [['camera', '📷', 'Câmera', 'cam'], ['galeria', '🖼️', 'Galeria', 'gal'], ['papo', '💬', 'Vapo‑Vapo', 'papo', n], ['vitrine', '✨', 'Instantâneo', 'vit']];
+  const apps = [['camera', '📷', 'Câmera', 'cam'], ['galeria', '🖼️', 'Galeria', 'gal'], ['papo', '💬', 'Vapo‑Vapo', 'papo', n], ['vitrine', '✨', 'Instantâneo', 'vit'], ['banco', '🏦', 'Banco', 'bank'], ['loja', '🛍️', 'Loja de Apps', 'store']];
   const d = new Date();
+  const ico = ([a, i, t, c, b]) => `<button class="papp" data-pa="go" data-a="${a}"><span class="pico ${c}">${i}${b ? `<i>${b}</i>` : ''}</span>${t}</button>`;
   return `<div class="pwall"><div class="pbig">${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div><small>${cap(d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</small>
-    <div class="papps">${apps.map(([a, i, t, c, b]) => `<button class="papp" data-pa="go" data-a="${a}"><span class="pico ${c}">${i}${b ? `<i>${b}</i>` : ''}</span>${t}</button>`).join('')}</div></div>`;
+    <div class="pwidget" data-pa="go" data-a="banco"><span>🏦</span><div><small>Saldo · Banco Central</small><b>${money(C.s.cash)}</b></div></div>
+    <div class="pgrid">${apps.map(ico).join('')}</div>
+    <div class="papps dock">${[apps[2], apps[3], apps[4], apps[0]].map(ico).join('')}</div></div>`;
+}
+
+// ---------- 🏦 Banco Central (o banco do jogo) ----------
+setInterval(() => { if (el && app === 'banco') el.querySelectorAll('[data-bk="cash"]').forEach((x) => { x.textContent = money(C.s.cash); }); const w = el && el.querySelector('.pwidget b'); if (w) w.textContent = money(C.s.cash); }, 1000);
+function bankTop(t, back = 'banco') { return `<div class="bktop"><button data-pa="${back === 'home' ? 'home' : 'bk'}" data-k="inicio">‹</button><b>${t}</b><span class="bklogo">🏦</span></div>`; }
+function banco() {
+  const s = C.s, k = st.bk || 'inicio';
+  if (k === 'pix') return bankPix();
+  if (k === 'cartao') return bankCard();
+  if (k === 'emprestimo') return bankLoan();
+  if (k === 'extrato') return bankStatement();
+  const c = G.card(s);
+  return `${bankTop('Banco Central', 'home')}
+    <div class="bkhero"><small>Olá, ${esc(s.name)} 👋</small><span>Saldo em conta</span><b class="bklive" data-bk="cash">${money(s.cash)}</b><small>Patrimônio total: ${money(G.netWorth(s, C.mk))}</small></div>
+    <div class="bkacts">${[['pix', '💸', 'Pix'], ['cartao', '💳', 'Cartão'], ['emprestimo', '🏛️', 'Empréstimo'], ['extrato', '📜', 'Extrato']].map(([k2, i, t]) => `<button data-pa="bk" data-k="${k2}"><span>${i}</span>${t}</button>`).join('')}</div>
+    <div class="bkcard" data-pa="bk" data-k="cartao"><div class="bkcc">${bigCard(s.name, c, s.cardMax)}</div>
+      <div class="bkrow"><span>Fatura atual</span><b>${money(G.ccCurrent(s))}</b></div><div class="bkrow"><span>Limite disponível</span><b>${money(G.ccAvail(s))}</b></div></div>
+    ${s.debt > 0.5 ? `<div class="bkwarn" data-pa="bk" data-k="emprestimo">🏛️ Você deve <b>${money(s.debt)}</b> ao banco · juros de ${(LOAN_RATE * 100).toFixed(2)}%/dia ›</div>` : ''}
+    <small class="bkfoot">O Banco Central é o banco oficial do jogo: é ele que libera os cartões. Em breve, bancos dos jogadores também. 😉</small>`;
+}
+function bankCard() {
+  const s = C.s, c = G.card(s), cc = s.cc || { fatura: 0, parcels: [] };
+  if (G.level(s) < UNLOCKS.credito) return `${bankTop('Cartão')}<div class="pempty">🔒<p>O cartão de crédito libera no nível ${UNLOCKS.credito}.</p></div>`;
+  return `${bankTop('Cartão de crédito')}
+    <div class="bkcc big">${bigCard(s.name, c, s.cardMax)}</div>
+    <div class="bkbox"><div class="bkrow"><span>Limite total</span><b>${money(c.limit)}</b></div><div class="bkrow"><span>Disponível</span><b class="up">${money(G.ccAvail(s))}</b></div><div class="bkrow"><span>Cashback</span><b>${Math.round(c.cashback * 100)}%</b></div></div>
+    <div class="bkbox"><div class="bkrow"><b>🧾 Fatura atual</b><b>${money(G.ccCurrent(s))}</b></div>
+      ${cc.parcels.length ? cc.parcels.map((p) => `<div class="bkrow small"><span>Parcela ${p.n - p.left + 1}/${p.n}</span><span>${money(p.amt)}</span></div>`).join('') : '<div class="bkrow small"><span>Sem compras parceladas</span></div>'}
+      <div class="bkrow small"><span>Total no cartão (com parcelas futuras)</span><span>${money(G.ccOwed(s))}</span></div>
+      <small class="muted">A fatura fecha a cada 30 min e é paga sozinha com seu saldo. Se faltar, vai para o rotativo (com juros).</small>
+      <div class="bkbtns"><button class="pbtn" data-pa="bkfat" data-all="0" ${G.ccCurrent(s) > 0 ? '' : 'disabled'}>Pagar fatura</button><button class="pbtn ghost" data-pa="bkfat" data-all="1" ${G.ccOwed(s) > 0 ? '' : 'disabled'}>Quitar tudo</button></div></div>`;
+}
+function bankLoan() {
+  const s = C.s, c = G.card(s), avail = Math.max(0, c.limit - s.debt);
+  return `${bankTop('Empréstimo')}
+    <div class="bkbox"><div class="bkrow"><span>Você deve</span><b class="${s.debt > 0 ? 'down' : ''}">${money(s.debt)}</b></div><div class="bkrow"><span>Juros</span><b>${(LOAN_RATE * 100).toFixed(2)}% ao dia</b></div><div class="bkrow"><span>Pode pegar até</span><b class="up">${money(avail)}</b></div></div>
+    <label class="bkin"><span>Valor (R$)</span><input id="bkamt" type="number" inputmode="numeric" min="1" placeholder="0"></label>
+    <div class="bkquick">${[0.1, 0.25, 0.5, 1].map((f) => `<button class="pchip" data-pa="bkfill" data-v="${Math.floor(avail * f)}">${f === 1 ? 'Máx' : f * 100 + '%'}</button>`).join('')}</div>
+    <div class="bkbtns"><button class="pbtn" data-pa="bkloan" data-k="borrow">Pegar emprestado</button><button class="pbtn ghost" data-pa="bkloan" data-k="repay" ${s.debt > 0 ? '' : 'disabled'}>Pagar dívida</button></div>
+    ${s.debt > 0 ? `<button class="pchip wide" data-pa="bkfill" data-v="${Math.ceil(Math.min(s.debt, s.cash))}">Preencher com a dívida toda</button>` : ''}
+    <small class="bkfoot">⚠️ Os juros correm sem parar. Use para crescer mais rápido, mas pague logo!</small>`;
+}
+function bankPix() {
+  const s = C.s;
+  if (!online()) return needNet('Pix');
+  const fr = s.friends.map((u) => [u, C.friends[u]]).filter(([, p]) => p);
+  return `${bankTop('Pix')}
+    <div class="bkhero mini"><span>Saldo</span><b>${money(s.cash)}</b></div>
+    ${fr.length ? `<div class="bkfr">${fr.map(([u, p]) => `<button class="${st.pixTo === u ? 'on' : ''}" data-pa="bkto" data-u="${u}">${avatarSVG(p.look, { size: 52 })}<b>${esc(p.name)}</b></button>`).join('')}</div>` : '<div class="pempty">👥<p>Adicione amigos pela tag (aba Ranking) para mandar Pix.</p></div>'}
+    <label class="bkin"><span>Valor (R$)</span><input id="bkamt" type="number" inputmode="numeric" min="1" placeholder="0"></label>
+    <label class="bkin"><span>Mensagem (opcional)</span><input id="bkdesc" maxlength="50" placeholder="ex.: Pra ajudar no carro 🚗"></label>
+    <button class="pbtn wide" data-pa="bkpix" ${fr.length ? '' : 'disabled'}>💸 Enviar Pix</button>
+    <small class="bkfoot">O Pix cai na hora e não tem como desfazer.</small>`;
+}
+function bankStatement() {
+  const log = C.s.pixLog || [];
+  return `${bankTop('Extrato')}
+    ${log.length ? `<div class="bkbox">${log.map((x) => `<div class="bkst"><span>${x.dir === 'in' ? '⬇️' : '⬆️'}</span><div><b>Pix ${x.dir === 'in' ? 'de' : 'para'} ${esc(x.name)}</b><small>${ago(x.t)}${x.desc ? ` · “${esc(x.desc)}”` : ''}</small></div><b class="${x.dir === 'in' ? 'up' : 'down'}">${x.dir === 'in' ? '+' : '-'}${money(x.amount)}</b></div>`).join('')}</div>` : '<div class="pempty">📜<p>Nenhuma movimentação de Pix ainda.</p></div>'}`;
+}
+function loja() {
+  return `${bar('Loja de Apps')}<div class="pempty">🛍️<p><b>Em breve!</b><br>Aqui vão aparecer os apps das empresas dos jogadores: restaurantes, lojas de roupa, tecnologia, farmácias e bancos.</p></div>`;
 }
 
 // ---------- fotos ----------
@@ -315,6 +380,27 @@ let lastTap = 0;
 async function act(a, d, b) {
   const s = C.s;
   if (a === 'close') return close();
+  if (a === 'bk') { st.bk = d.k; return go('banco', { k: d.k }); }
+  if (a === 'bkto') { st.pixTo = d.u; const v = ($('#bkamt') || {}).value, t = ($('#bkdesc') || {}).value; draw(); if ($('#bkamt')) $('#bkamt').value = v || ''; if ($('#bkdesc')) $('#bkdesc').value = t || ''; return; }
+  if (a === 'bkfill') { const i = $('#bkamt'); if (i) i.value = d.v; return; }
+  if (a === 'bkfat') { const r = G.payFaturaNow(s, d.all === '1'); if (typeof r === 'string') return toast('⚠️ ' + r, 'err'); A.sfx('cash'); toast(`🧾 Pago: ${money(r.paid)}`, 'ok', false); C.afterAction(); return draw(); }
+  if (a === 'bkloan') {
+    const v = parseFloat(($('#bkamt') || {}).value);
+    if (!(v > 0)) return toast('⚠️ Digite um valor', 'err');
+    const r = d.k === 'borrow' ? G.borrow(s, v) : G.repay(s, v);
+    if (typeof r === 'string') return toast('⚠️ ' + r, 'err');
+    A.sfx('cash'); toast(d.k === 'borrow' ? `🏛️ Crédito de ${money(v)} liberado!` : '✅ Pagamento feito', 'ok', false); C.afterAction(); return draw();
+  }
+  if (a === 'bkpix') {
+    const v = parseFloat(($('#bkamt') || {}).value), desc = ($('#bkdesc') || {}).value || '';
+    if (!st.pixTo) return toast('⚠️ Escolha um amigo', 'err');
+    if (!(v >= 1)) return toast('⚠️ Digite um valor', 'err');
+    b.disabled = true;
+    const err = await C.sendPix(st.pixTo, v, desc);
+    b.disabled = false;
+    if (err) return toast('⚠️ ' + err, 'err');
+    A.sfx('cash'); toast(`💸 Pix de ${money(v)} enviado para ${esc((C.friends[st.pixTo] || {}).name || '')}!`, 'ok', false); st.bk = 'extrato'; return go('banco', { k: 'extrato' });
+  }
   if (a === 'home') return go('home');
   if (a === 'go') { if (a === 'go' && d.a === 'post') st.draftPhoto = d.use ? st.sel : null; return go(d.a, d); }
   if (a === 'cam') { st.cam[d.k] = d.k === 'duo' ? !!+d.v : d.v; return draw(); }

@@ -1660,3 +1660,55 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 @keyframes svgo { 0% { transform: translate(214px, 296px) scale(1.4); opacity: 1; } 90% { opacity: 1; } 100% { transform: translate(201px, 122px) scale(.06); opacity: 0; } }
 @keyframes svcome { 0% { transform: translate(193px, 122px) scale(.06); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(140px, 310px) scale(1.5); opacity: 1; } }
 .sbempty { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: #fffd; color: var(--ink); font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 12px; white-space: nowrap; }
+
+/* ===== Fase 2: celular com apps e Banco Central ===== */
+.pwidget { margin: 22px 16px 0; align-self: stretch; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 22px; background: #ffffff33; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); cursor: pointer; text-shadow: none; }
+.pwidget > span { font-size: 26px; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(160deg, #0f2a5c, #1d4fa8); }
+.pwidget small { display: block; font-size: 11px; opacity: .9; }
+.pwidget b { font: 700 20px system-ui; }
+.pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 8px; width: 100%; padding: 22px 14px 0; }
+.papps.dock { grid-template-columns: repeat(4, 1fr); }
+.pico.bank { background: linear-gradient(160deg, #1d4fa8, #0f2a5c); }
+.pico.store { background: linear-gradient(160deg, #36c2ff, #2a6bff); }
+.pscreen.app-banco { background: linear-gradient(180deg, #0f2a5c 0, #1d4fa8 210px, #eef3fb 210px); color: var(--ink); padding-top: 44px; }
+.pscreen.app-loja { background: #f4f7ff; }
+.bktop { display: flex; align-items: center; justify-content: space-between; padding: 4px 14px 8px; color: #fff; }
+.bktop button { border: 0; background: #ffffff26; color: #fff; width: 34px; height: 34px; border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; }
+.bktop b { font: 700 16px system-ui; }
+.bklogo { width: 34px; height: 34px; border-radius: 10px; background: #ffffff26; display: grid; place-items: center; font-size: 18px; }
+.bkhero { color: #fff; padding: 6px 18px 14px; display: flex; flex-direction: column; }
+.bkhero small { opacity: .8; font-size: 12px; }
+.bkhero span { font-size: 13px; opacity: .9; margin-top: 6px; }
+.bkhero b { font: 800 32px system-ui; letter-spacing: -.5px; }
+.bkhero.mini b { font-size: 24px; }
+.bkacts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 12px 12px; padding: 10px; border-radius: 20px; background: #fff; box-shadow: 0 6px 18px #0f2a5c33; }
+.bkacts button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 600 11.5px system-ui; color: #0f2a5c; cursor: pointer; }
+.bkacts span { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: #e8f0ff; }
+.bkcard, .bkbox { margin: 0 12px 12px; padding: 12px; border-radius: 18px; background: #fff; box-shadow: 0 3px 10px #0f2a5c1a; display: flex; flex-direction: column; gap: 6px; font-family: system-ui; }
+.bkcard { cursor: pointer; }
+.bkcc .ccard { max-width: none; font-size: 12px; padding: 12px 14px; border-radius: 14px; }
+.bkcc.big { margin: 0 12px 12px; }
+.bkrow { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.bkrow.small { font-size: 12px; color: var(--ink2); }
+.bkwarn { margin: 0 12px 12px; padding: 10px 12px; border-radius: 14px; background: #fff1f3; color: var(--red-d); font: 600 13px system-ui; cursor: pointer; }
+.bkfoot { display: block; margin: 4px 16px 10px; color: var(--ink2); font-size: 11.5px; font-family: system-ui; }
+.bkin { display: flex; flex-direction: column; gap: 4px; margin: 0 12px 10px; font: 600 12px system-ui; color: var(--ink2); }
+.bkin input { font: 600 18px system-ui; padding: 10px 12px; border-radius: 12px; border: 2px solid #d5e0f5; background: #fff; color: var(--ink); }
+.bkquick { display: flex; gap: 6px; margin: 0 12px 10px; }
+.pchip { border: 0; border-radius: 12px; padding: 7px 12px; background: #e8f0ff; color: #0f2a5c; font: 700 12px system-ui; cursor: pointer; }
+.pchip.wide { margin: 0 12px 10px; }
+.bkbtns { display: flex; gap: 8px; margin: 4px 12px 10px; }
+.bkbox .bkbtns { margin: 6px 0 0; }
+.pbtn { flex: 1; border: 0; border-radius: 14px; padding: 12px; font: 700 14px system-ui; color: #fff; background: linear-gradient(180deg, #2f6ee0, #1d4fa8); box-shadow: 0 3px 0 #0f2a5c; cursor: pointer; }
+.pbtn.ghost { background: #e8f0ff; color: #0f2a5c; box-shadow: 0 3px 0 #c3d4f2; }
+.pbtn.wide { margin: 4px 12px 10px; width: calc(100% - 24px); flex: none; }
+.pbtn:disabled { opacity: .5; }
+.bkfr { display: flex; gap: 8px; overflow-x: auto; margin: 0 12px 10px; padding-bottom: 4px; }
+.bkfr button { flex: none; width: 74px; border: 0; border-radius: 14px; background: #fff; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; font: 600 11px system-ui; color: var(--ink); box-shadow: 0 2px 6px #0f2a5c1a; cursor: pointer; }
+.bkfr button.on { box-shadow: inset 0 0 0 3px #2f6ee0; }
+.bkfr b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bkst { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef2fa; font-size: 13px; }
+.bkst > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bkst small { color: var(--ink2); font-size: 11px; }
+.papps.dock { margin: auto 12px 14px; width: calc(100% - 24px); gap: 8px; padding: 12px 8px; }
+.pgrid + .papps.dock { margin-top: auto; }

@@ -1956,6 +1956,7 @@ function vCredito() {
   const pct = (x) => Math.min(100, (x / c.limit) * 100);
   const locked = G.level(s) < UNLOCKS.credito;
   return `
+  <p class="hint small" data-act="phone">📱 Cartão, fatura, Pix e empréstimos agora também ficam no app <b>🏦 Banco</b> do seu celular. Toque aqui para abrir.</p>
   <div class="loanbox">
     ${bigCard(s.name, c, s.cardMax)}
     <div class="limit">
