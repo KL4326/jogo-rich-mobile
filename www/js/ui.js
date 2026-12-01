@@ -7,7 +7,7 @@ import {
 } from './data.js';
 import * as G from './game.js';
 import { avatarSVG, HAND_ITEMS, EXCL_ART, defaultLook, LEGENDS, LEGEND, LEGEND_COST, SKINS, HAIR_COLORS, EYE_COLORS, HAIRS, BEARDS, CLOTHES, SLOTS, SETS, CLOTH } from './avatar.js';
-import { townSVG } from './town.js';
+import { townSVG, streetView } from './town.js';
 import { homeSVG, homeKey } from './homes.js';
 import * as A from './audio.js';
 import { tickToMs } from './market.js';
@@ -265,8 +265,8 @@ const handlers = {
   close: () => closeModal(),
   status: () => statusModal(),
   phonechat: (d) => import('./phone.js').then((m) => { C.phone = m; closeModal(); m.open(C, 'chat', { uid: d.id }); }),
-  invok: (d) => C.acceptInvite(d.id),
-  invno: (d) => C.declineInvite(d.id),
+  invok: (d) => { if (modalOpen()) closeModal(); C.acceptInvite(d.id); },
+  invno: (d) => { if (modalOpen()) closeModal(); C.declineInvite(d.id); },
   phone: () => G.hasPhone(C.s) ? handlers.phoneopen() : modal(`<h3>📱 Você ainda não tem celular</h3><p>Com um celular você usa a <b>📷 Câmera</b>, conversa no <b>💬 Vapo-Vapo</b> (privado e no <b>🌎 Geral</b> com todos os jogadores) e posta no <b>✨ Instantâneo</b>.</p><p class="muted">Compre um em 💎 Bens → 💍 Luxo. O <b>Celular Básico</b> custa só ${money(500)}.</p><button class="btn full" data-act="tab" data-tab="bens" data-sub="luxo">Ir para a loja</button>`),
   phoneopen: () => import('./phone.js').then((m) => { C.phone = m; m.open(C); }).catch(() => toast('⚠️ Não foi possível abrir o celular', 'err')),
   tab: (d) => { ui.tab = d.tab; if (d.sub) ui.sub[d.tab] = d.sub; closeModal(); renderTabs(); render(true); $('#view').scrollTop = 0; },
@@ -317,7 +317,9 @@ const handlers = {
   },
   reset: () => confirmBox('Apagar TODO o progresso? Isso não tem volta!', () => { G.wipe(); location.reload(); }),
   help: () => openHelp(),
-  event: (d, el) => { if (d.yes === '1') burst(el); C.answerEvent(d.yes === '1'); },
+  event: (d, el) => { if (d.yes === '1') burst(el); if (modalOpen()) closeModal(); C.answerEvent(d.yes === '1'); },
+  hpanel: (d) => homePanel(d.k),
+  halert: (d) => homePanel(d.k),
   addfriendgo: async () => {
     const inp = $('#friendtag');
     const btn = $('#addfriendbtn');
@@ -415,7 +417,7 @@ const handlers = {
     if (err) { if (btn) btn.disabled = false; return toast('⚠️ ' + err, 'err'); }
     closeModal(); A.sfx('cash'); toast(`💸 Pix de ${money(v)} enviado para ${esc(C.friends[d.id].name)}!`, 'ok', false); render();
   },
-  inboxok: () => { C.clearInbox(); keepScroll(render); },
+  inboxok: () => { if (modalOpen()) closeModal(); C.clearInbox(); keepScroll(render); },
   paymode: (d) => { G.setPay(C.s, d.m); C.afterAction(); if (!refreshVisual()) keepScroll(render); },
   parc: (d) => { G.setPay(C.s, 'card', +d.n); C.afterAction(); if (!refreshVisual()) keepScroll(render); },
   payfatura: (d) => { const r = act(() => G.payFaturaNow(C.s, d.all === '1')); if (r) { A.sfx('cash'); toast(d.all === '1' ? `🧾 Cartão quitado: ${money(r.paid)}` : `🧾 Fatura paga: ${money(r.paid)}`, 'ok', false); keepScroll(render); } },
@@ -477,6 +479,7 @@ const handlers = {
   pcomp: (d) => openPlayerCompany(d.id),
   pctrade: async (d, el) => { el.disabled = true; const r = await C.tradeCompany(ui.pcomp, parseFloat($('#qty').value), d.side); el.disabled = false; if (typeof r === 'string') return toast('⚠️ ' + r, 'err'); A.sfx('cash'); toast(d.side === 'buy' ? '🤝 Agora você é sócio(a) dessa empresa!' : `💰 Vendeu ${r.profit >= 0 ? 'com lucro de ' : 'com prejuízo de '}${money(Math.abs(r.profit))}`, 'ok', false); closeModal(); keepScroll(render); },
   pgood: (d) => openPlayerGood(d.id, +d.t),
+  bensmode: (d) => { ui.bensMode = d.m; render(true); $('#view').scrollTop = 0; },
   buypgood: (d, el) => { const r = C.buyPlayerGood(d.id, +d.t); if (typeof r === 'string') return toast('⚠️ ' + r, 'err'); burst(el); closeModal(); confetti(); toast('🎉 É seu! Parte do valor foi para a empresa dona da marca.', 'gold'); render(); },
   sellpgood: (d) => { if (act(() => G.sellPlayerGood(C.s, d.id))) { closeModal(); toast('💰 Vendido!', 'ok'); render(); } },
   pgoodold: (d) => confirmBox('Vender este bem? A marca saiu do mercado.', () => { if (act(() => G.sellPlayerGood(C.s, d.id))) { toast('💰 Vendido!', 'ok'); render(); } }),
@@ -628,7 +631,7 @@ export function render(anim = false) {
   renderTabs();
   const v = $('#view');
   const fn = { inicio: vInicio, vida: vVida, empresas: vEmpresas, investir: vInvestir, bens: vBens, perfil: vPerfil }[ui.tab];
-  v.innerHTML = `<div class="page${anim ? ' anim' : ''}">${fn()}</div>`;
+  v.innerHTML = `<div class="page${anim ? ' anim' : ''}${ui.tab === 'inicio' ? ' home' : ''}">${fn()}</div>`;
   v.querySelectorAll('.subtabs').forEach(centerTab);
   refresh(true);
 }
@@ -656,7 +659,6 @@ function renderTop() {
         <b class="pname"><span class="pst">${G.statusOf(s).icon}</span><span class="pnm">${esc(s.name)}</span></b>
         <div class="xpbar"><i data-live-w="xp"></i><span data-live="xptxt"></span></div>
       </div>
-      <button class="sndbtn phonebtn ${G.hasPhone(s) ? '' : 'nophone'}" data-act="phone" aria-label="Celular">📱<i class="pdot" style="display:none"></i></button>
       <button class="sndbtn" data-act="snd">${A.settings().music || A.settings().sfx ? '🔊' : '🔇'}</button>
       <div class="minicard ${c.cls}" data-act="tab" data-tab="perfil" data-sub="cartoes"><span>${c.name}</span></div>
     </div>
@@ -1295,7 +1297,7 @@ function vMarcas() {
   const mineOwned = G.pgoods(s);
   return `<p class="hint small">🏷️ Produtos criados pelas empresas dos jogadores. Funcionam como os outros bens (prestígio, bônus de salário, casa) e <b>20% do preço vai para o dono da marca</b>.<br>Só aparecem aqui Montadora, Construtora, Joalheria, Tecnologia e Náutica. Bancos, alimentos, moda, farmácia e energia vendem para o mercado: veja os produtos delas em 📈 Bolsa → 🏢 Jogadores.</p>
   ${docs.length ? docs.map((d) => `<div class="brandhead">${compLogo(d)}<div><b>${esc(d.name)}</b><small>${SEGMENT[d.seg] ? SEGMENT[d.seg].name : ''} · de ${d.owner === C.uid ? 'você' : esc(d.ownerName || '?')}</small></div></div>
-    <div class="goods">${d.products.map((p) => { const own = !!(s.pgoods || {})[`${d.id}:${p.tier}`]; return `<div class="gcard ${RAR[Math.min(RAR.length - 1, p.tier * 2)]} ${own ? 'own' : ''}" data-act="pgood" data-id="${d.id}" data-t="${p.tier}">
+    <div class="goods">${d.products.map((p) => { const own = !!(s.pgoods || {})[`${d.id}:${p.tier}`]; if (own) return ''; return `<div class="gcard ${RAR[Math.min(RAR.length - 1, p.tier * 2)]} ${own ? 'own' : ''}" data-act="pgood" data-id="${d.id}" data-t="${p.tier}">
       ${own ? '<span class="owned">✓</span>' : ''}<span class="rar">${esc(p.kind)}</span><div class="gi">${p.icon}</div><b>${esc(d.name)} ${esc(p.model)}</b>${p.rv ? `<span class="rstars gst">${starsHTML(p.rv.stars)}</span>` : ''}<small>${p.bonus ? `+${Math.round(p.bonus * 100)}% salário` : p.hours ? `+${p.hours}h offline` : `✨ ${p.prestige}`}</small>
       <div class="gprice" data-cost="${own ? 0 : dp(p.price)}">${own ? 'É seu!' : money(dp(p.price))}</div></div>`; }).join('')}</div>`).join('')
     : '<p class="emptyf">Nenhuma marca lançou produtos ainda. Crie uma Montadora, Construtora, Joalheria, Tecnologia ou Náutica em 🏭 Negócios → Minhas Empresas!</p>'}
@@ -1412,41 +1414,92 @@ function friendView(uid) {
     ${G.hasPhone(C.s) && C.uid ? `<button class="btn full ghost" data-act="phonechat" data-id="${uid}">💬 Mandar mensagem</button>` : ''}</div>`);
 }
 
+function streetBox() {
+  const h = new Date().getHours();
+  const per = h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19 ? 'dusk' : 'night';
+  const list = BUSINESSES.filter((b) => C.s.biz[b.id]);
+  return `<div class="streetbox street p-${per}">${list.length ? streetView(list, per) : `${streetView([], per)}<div class="sbempty">🏗️ Sua rua está vazia: abra seu primeiro negócio!</div>`}</div>`;
+}
 function vInicio() {
+  return homeStage();
+}
+// ---------- Tela inicial: palco com o personagem + botões redondos ----------
+function homeStage() {
   const s = C.s;
+  const h = new Date().getHours();
+  const night = h < 6 || h >= 19;
+  const per = h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19 ? 'dusk' : 'night';
+  const home = G.homeOf(s);
+  const veh = [...GOODS.veiculos, ...GOODS.ceumar].filter((g) => s.goods[g.id]).concat(G.pgoods(s).filter((g) => g.bonus)).sort((a, b) => a.cost - b.cost).pop();
+  const trip = s.trip ? TRIPS.find((x) => x.id === s.trip.id) : null;
+  const L = s.love;
+  const showPartner = L && (!trip || s.trip.partner);
+  const ex = G.activeExclusives();
+  const q = quest();
   const next = CARDS[s.cardMax + 1];
   const course = s.course ? COURSES.find((x) => x.id === s.course.id) : null;
-  const q = quest();
-  return `
-  ${scene()}
-  <div class="calbar" data-act="season"><span class="calic">📅</span><div class="grow"><b>Ano <span data-live="year"></span></b> <small>· temporada de 3 dias reais</small><div class="bar thin gold"><i data-live-w="year"></i></div></div><div class="right"><small>Vira o ano em</small><b data-live="yearleft"></b></div></div>
-  ${buffsLine()}
-  <div class="stats3" data-act="flow">
-    <div><small>Ganha por dia</small><b class="up" data-live="inc"></b></div>
-    <div><small>Gasta por dia</small><b class="down" data-live="exp"></b></div>
-    <div class="more">›</div>
-  </div>
-  ${offersCard()}${exclusiveCards()}
-  ${riskCard()}
-  ${invitesCard()}
-  ${inboxCard()}
-  ${eventCard()}
-  ${q ? `<div class="quest"><span class="qi">⭐</span><div><small>MISSÃO</small><p>${q}</p></div></div>` : ''}
-  ${course ? `<div class="box studying"><span class="bi">${course.icon}</span><div class="grow"><b>${course.name}</b><div class="bar"><i data-live-w="course"></i></div>${(s.courseQ || []).length ? `<small>📋 Depois: ${s.courseQ.map((id) => CNAME(id)).join(' → ')}</small>` : '<small class="muted">💡 Dá para colocar até 3 cursos na fila</small>'}</div><span class="timer" data-live="coursetime"></span></div>` : ''}
-  ${next ? `<div class="box goal" data-act="tab" data-tab="perfil" data-sub="cartoes"><div class="mini2 ${next.cls}"></div><div class="grow"><small>Próximo cartão</small><b>${next.name}</b><div class="bar gold"><i data-live-w="nextcard"></i></div></div><span class="goalv">${money(next.min)}</span></div>` : ''}
-  <div class="box newsbox" data-act="news">
-    <div class="nhead"><b>📺 Jornal do Mercado</b><span class="lnk">ver tudo ›</span></div>
-    <div class="news" data-live-html="news3"></div>
+  const now = Date.now();
+  const buffs = (s.buffs || []).filter((x) => x.until > now);
+  // avisos que pedem atenção (viram "balões" no pé do palco)
+  const alerts = [];
+  if (s.event) alerts.push(`<button class="hsalert ${s.event.gain ? 'good' : s.event.pay || s.event.forced ? 'bad' : ''}" data-act="halert" data-k="event"><span>${s.event.icon}</span><b>${esc(s.event.title)}</b><i data-live="evtime"></i></button>`);
+  for (const [id, d] of Object.entries(C.offers || {})) { const x = EXCL[d.item]; if (x) alerts.push(`<button class="hsalert good" data-act="offerview" data-id="${id}"><span>🤝</span><b>Oferta: ${esc(x.name)}</b><i>${money(d.price)}</i></button>`); }
+  if (G.isBankrupt(s) || s.insolvent) alerts.push(`<button class="hsalert bad" data-act="halert" data-k="risk"><span>${G.isBankrupt(s) ? '💀' : '🚨'}</span><b>${G.isBankrupt(s) ? 'Falido(a)' : 'Risco de falência!'}</b></button>`);
+  if ((C.invites || []).length) alerts.push(`<button class="hsalert" data-act="halert" data-k="invites"><span>👥</span><b>${C.invites.length} convite(s) de amizade</b></button>`);
+  if ((s.inbox || []).length) alerts.push(`<button class="hsalert" data-act="halert" data-k="inbox"><span>📬</span><b>${s.inbox.length} novidade(s)</b></button>`);
+  const rbtn = (act, icon, label, cls = '', extra = '') => `<button class="hsbtn ${cls}" data-act="${act}" aria-label="${label}"><span class="hsc">${icon}${extra}</span><small>${label}</small></button>`;
+  return `<div class="homestage scene ${night ? 'night' : 'day'} p-${per}">
+    ${skyArt(per)}
+    <i class="${night ? 'moon' : 'sunc'}"></i>
+    ${night ? '' : '<i class="cld k1"></i><i class="cld k2"></i><i class="cld k3"></i>'}
+    <div class="hshills">${hillsArt(per)}</div>
+    <div class="hsground"><i class="hspath"></i><i class="gflow f1"></i><i class="gflow f2"></i><i class="gflow f3"></i></div>
+    <div class="hshouse" data-act="tab" data-tab="bens" data-sub="moradia">${trip ? `<div class="hstrip">${trip.icon}</div>` : homeArt(home)}</div>
+    ${veh && !trip ? `<span class="hscar" data-act="tab" data-tab="bens" data-sub="veiculos" style="filter:hue-rotate(${veh.hue || 0}deg) drop-shadow(0 8px 6px #0004)">${veh.icon}</span>` : ''}
+    <div class="hscast ${showPartner ? 'duo' : ''}">
+      ${showPartner ? `<div class="partner" data-act="tab" data-tab="vida" data-sub="amor"><span class="heart">${L.stage >= 4 ? '💞' : '❤️'}</span>${avatarSVG(L.partner.look, { size: 250 })}</div>` : ''}
+      <div class="me" data-act="tab" data-tab="vida" data-sub="visual">${avatarSVG(s.look, { size: 290 })}</div>
+    </div>
+    <div class="hstop">
+      <button class="hschip gold" data-act="flow">🏦 <b data-live="nw"></b></button>
+      <button class="hschip" data-act="season">📅 Ano <b data-live="year"></b> · <span data-live="yearleft"></span></button>
+      <button class="hschip" data-act="flow">📊 <b class="up" data-live="inc"></b> <b class="down" data-live="exp"></b></button>
+      <button class="hschip" data-act="status">${G.statusOf(s).icon} ${G.statusOf(s).name}</button>
+      ${course ? `<button class="hschip" data-act="tab" data-tab="vida" data-sub="carreira">${course.icon} <span data-live="coursetime"></span></button>` : ''}
+      ${trip ? `<button class="hschip">✈️ ${esc(trip.name)} · <b data-live="triptime"></b></button>` : ''}
+      ${buffs.map((x) => { const b = BUSINESSES.find((y) => y.id === x.id); return `<button class="hschip ${x.mult > 1 ? 'good' : 'bad'}" data-act="tab" data-tab="empresas">${b ? b.icon : '🏭'} ${x.mult > 1 ? 'x' + x.mult : '½'} · ${dur(x.until - now)}</button>`; }).join('')}
+      ${alerts.length ? `<div class="hsalerts">${alerts.join('')}</div>` : ''}
+    </div>
+    <div class="hsright">
+      ${ex.length ? rbtn('hpanel" data-k="excl', EXCL_ART[ex[0].id] ? `<span class="hsart">${EXCL_ART[ex[0].id]()}</span>` : ex[0].icon, 'Exclusivo', 'gold') : ''}
+      ${rbtn('hpanel" data-k="quest', '⭐', 'Missão', 'star', q ? '<i class="hsdot"></i>' : '')}
+      ${next ? rbtn('hpanel" data-k="card', `<span class="hsmc ${next.cls}"></span>`, 'Cartão') : ''}
+      ${rbtn('news', '📰', 'Jornal')}
+      ${rbtn('phone', '📱', 'Celular', `phonebtn ${G.hasPhone(s) ? '' : 'nophone'}`, '<i class="pdot" style="display:none"></i>')}
+    </div>
   </div>`;
 }
-// 💎 Item exclusivo do momento (destaque dourado no Início)
-function exclusiveCards() {
+// painéis dos botões redondos
+function homePanel(k) {
+  const s = C.s;
+  if (k === 'excl') return modal(`<h3>✨ Item exclusivo</h3>${G.activeExclusives().map(() => '').join('')}${exclusiveCards(true)}`);
+  if (k === 'quest') { const q = quest(); return modal(`<h3>⭐ Missão atual</h3>${q ? `<div class="quest"><span class="qi">⭐</span><div><small>MISSÃO</small><p>${q}</p></div></div>` : '<p class="muted">Você cumpriu todas as missões guiadas! Agora é com você: suba no ranking 🏆</p>'}<button class="btn full" data-act="close">Bora!</button>`); }
+  if (k === 'card') {
+    const next = CARDS[s.cardMax + 1]; if (!next) return;
+    return modal(`<h3>💳 Próximo cartão</h3>${bigCard(s.name, next, s.cardMax + 1, true)}<div class="bar gold" style="margin-top:12px"><i data-live-w="nextcard"></i></div><p class="center">Patrimônio <b data-live="nw"></b> de <b>${money(next.min)}</b></p><p class="muted small center">Cada cartão novo tem mais limite e mais cashback. Veja todos em 🏆 Ranking → Cartões.</p><button class="btn full ghost" data-act="tab" data-tab="perfil" data-sub="cartoes">Ver meus cartões</button>`);
+  }
+  if (k === 'event') return modal(`<div class="alertmodal">${eventCard()}</div>`, 'alertsheet');
+  if (k === 'risk') return modal(`<div class="alertmodal">${riskCard()}</div>`, 'alertsheet');
+  if (k === 'invites') return modal(`<div class="alertmodal">${invitesCard()}</div>`, 'alertsheet');
+  if (k === 'inbox') return modal(`<div class="alertmodal">${inboxCard()}</div>`, 'alertsheet');
+}
+function exclusiveCards(full = false) {
   const s = C.s;
   const nw = G.netWorth(s, C.mk);
   return G.activeExclusives().map((x) => {
     const own = !!(s.excl || {})[x.id];
     // quem está longe do preço vê só uma faixa discreta (não desanima o jogador novo)
-    if (!own && nw < x.cost * 0.2) return `<div class="excltease" data-act="season"><span>${EXCL_ART[x.id] ? EXCL_ART[x.id]() : x.icon}</span><div class="grow"><b>✨ Item exclusivo desta temporada: ${esc(x.name)}</b><small>Para os mais ricos do jogo · ${money(x.cost)} · acaba em <span data-live="exclt:${x.id}"></span></small></div></div>`;
+    if (!full && !own && nw < x.cost * 0.2) return `<div class="excltease" data-act="season"><span>${EXCL_ART[x.id] ? EXCL_ART[x.id]() : x.icon}</span><div class="grow"><b>✨ Item exclusivo desta temporada: ${esc(x.name)}</b><small>Para os mais ricos do jogo · ${money(x.cost)} · acaba em <span data-live="exclt:${x.id}"></span></small></div></div>`;
     return `<div class="exclcard ${own ? 'own' : ''}"><div class="exclrib">✨ EXCLUSIVO · NUNCA MAIS VOLTA ✨</div>
       <div class="exclbody"><div class="exclicon">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span><i>${x.fx || '✨'}</i>`}</div>
       <div class="grow"><small>${esc(x.tag)}</small><b>${esc(x.name)}</b><em>${esc(x.sub)}</em>
@@ -1652,6 +1705,7 @@ function vNegocios(head) {
     </div>`;
   }).join('');
   return `${title('🏭', 'Negócios', 'empresas')}${head}
+  ${streetBox()}
   ${G.corpFloat(s) > 0 ? `<p class="hint small">🏢 ${Math.round(G.corpFloat(s) * 100)}% dos lucros vão para os acionistas da ${esc(s.corp.name)}.</p>` : ''}
   <div class="bizhead"><div><small>Lucro total</small><b class="up">${money(total)}<small>/dia</small></b></div>
     <div class="seg">${[1, 10, 'max'].map((n) => `<button class="${ui.bizN === n ? 'on' : ''}" data-act="bizn" data-n="${n}">${n === 'max' ? 'MÁX' : 'x' + n}</button>`).join('')}</div></div>
@@ -1974,15 +2028,22 @@ function offersCard() {
   if (!list.length) return '';
   return `<div class="offerscard">${list.map(([id, d]) => { const x = EXCL[d.item]; return x ? `<div class="offerrow" data-act="offerview" data-id="${id}"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div class="grow"><small>🤝 Oferta de ${esc(d.fromName)}</small><b>${esc(x.name)}</b><em>${money(d.price)}</em></div><span class="more">›</span></div>` : ''; }).join('')}</div>`;
 }
+function exStripOf(s) {
+  const ex = G.exclOwned(s);
+  return ex.length ? `<div class="myexcl"><div class="myexhead">💎 Seus exclusivos</div>${ex.map((x) => { const holding = s.look && s.look.hand === x.id; return `<div class="myexitem${holding ? ' holding' : ''}"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div class="grow"><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${holding ? '✋ Na mão do personagem' : '🎒 Guardado'}</em></div><div class="myexbtns">${HAND_ITEMS[x.id] ? `<button class="btn sm ${holding ? 'ghost' : 'gold'}" data-act="hand" data-id="${x.id}">${holding ? '🎒 Guardar' : '✋ Segurar'}</button>` : ''}${exOfferBtn(x)}</div></div>`; }).join('')}</div>` : '';
+}
 function vBens() {
   const s = C.s;
   const sub = ui.sub.bens;
   const list = GOODS[sub] || [];
   const owned = sub === 'marcas' ? G.pgoods(s).length : list.filter((g) => s.goods[g.id]).length;
-  const head = title('💎', 'Coleção', 'bens') + subtabs([['veiculos', '🚗', 'Carros'], ['ceumar', '🛥️', 'Céu e Mar'], ['moradia', '🏠', 'Casas'], ['luxo', '💍', 'Luxo'], ['colecao', '🖼️', 'Coleção'], ['marcas', '🏷️', 'Marcas']]) + `
+  const mine = ui.bensMode === 'meus';
+  const nOwn = Object.keys(s.goods || {}).filter((k) => s.goods[k]).length + G.pgoods(s).length;
+  const modeBar = `<div class="seg2 bensmode"><button class="${mine ? 'on' : ''}" data-act="bensmode" data-m="meus">🎒 Meus bens <i>${nOwn}</i></button><button class="${mine ? '' : 'on'}" data-act="bensmode" data-m="loja">🛍️ Loja</button></div>`;
+  if (mine) return title('💎', 'Meus bens', 'bens') + modeBar + `<div class="wallet" data-act="status"><div><small>✨ Prestígio · ${G.statusOf(s).icon} ${G.statusOf(s).name} ›</small><b>${fmt(G.prestige(s))}</b></div><div class="right"><small>Itens</small><b>${nOwn}</b></div></div>` + exStripOf(s) + myGoods();
+  const head = title('💎', 'Loja', 'bens') + modeBar + subtabs([['veiculos', '🚗', 'Carros'], ['ceumar', '🛥️', 'Céu e Mar'], ['moradia', '🏠', 'Casas'], ['luxo', '💍', 'Luxo'], ['colecao', '🖼️', 'Coleção'], ['marcas', '🏷️', 'Marcas']]) + `
   <div class="wallet" data-act="status"><div><small>✨ Prestígio · ${G.statusOf(s).icon} ${G.statusOf(s).name} ›</small><b>${fmt(G.prestige(s))}</b></div><div class="right"><small>Coleção</small><b>${sub === 'marcas' ? owned : `${owned}/${list.length}`}</b></div></div>`;
-  const ex = G.exclOwned(s);
-  const exStrip = ex.length ? `<div class="myexcl"><div class="myexhead">💎 Seus exclusivos</div>${ex.map((x) => { const holding = s.look && s.look.hand === x.id; return `<div class="myexitem${holding ? ' holding' : ''}"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div class="grow"><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${holding ? '✋ Na mão do personagem' : '🎒 Guardado'}</em></div><div class="myexbtns">${HAND_ITEMS[x.id] ? `<button class="btn sm ${holding ? 'ghost' : 'gold'}" data-act="hand" data-id="${x.id}">${holding ? '🎒 Guardar' : '✋ Segurar'}</button>` : ''}${exOfferBtn(x)}</div></div>`; }).join('')}</div>` : '';
+  const exStrip = exStripOf(s);
   if (sub === 'marcas') return head + exStrip + payBar() + `<div data-cardable>${vMarcas()}</div>`;
   if (sub === 'veiculos') return head + exStrip + payBar() + `<div data-cardable>${vCarros()}</div>`;
   return head + exStrip + payBar() + `
@@ -1990,10 +2051,19 @@ function vBens() {
 }
 const TIER_RAR = { Entrada: 'comum', 'Intermediário': 'raro', Luxo: 'epico', Esportivo: 'lendario' };
 const vIcon = (g) => `<span class="vic" style="filter:hue-rotate(${g.hue || 0}deg)">${g.icon}</span>`;
-function goodCard(g, r) {
+function myGoods() {
+  const s = C.s;
+  const CATN = { veiculos: '🚗 Carros', ceumar: '🛥️ Céu e Mar', moradia: '🏠 Casas', luxo: '💍 Luxo', colecao: '🖼️ Coleção' };
+  const sec = Object.keys(GOODS).map((cat) => { const own = GOODS[cat].filter((g) => s.goods[g.id]); return own.length ? `<h4 class="sec">${CATN[cat] || cat}</h4><div class="goods">${own.map((g) => goodCard(g, g.tier ? TIER_RAR[g.tier] : RAR[GOODS[cat].indexOf(g)], true)).join('')}</div>` : ''; }).join('');
+  const pg = G.pgoods(s);
+  const brands = pg.length ? `<h4 class="sec">🏷️ De marcas de jogadores</h4><div class="goods">${pg.map((g) => `<div class="gcard own" data-act="pgoodold" data-id="${g.id}"><span class="owned">✓</span><div class="gi">${g.icon}</div><b>${esc(g.name)}</b><small>${g.bonus ? `+${Math.round(g.bonus * 100)}% salário` : g.hours ? `+${g.hours}h offline` : `✨ ${g.prestige}`}</small><div class="gprice">Vender</div></div>`).join('')}</div>` : '';
+  return sec + brands || '<p class="emptyf">Você ainda não tem bens. Vá na 🛍️ Loja e compre o primeiro!</p>';
+}
+function goodCard(g, r, showOwned = false) {
   const s = C.s;
   {
     const own = !!s.goods[g.id];
+    if (own && !showOwned) return '';
     const perk = g.bonus ? `+${Math.round(g.bonus * 100)}% salário` : g.hours ? `+${g.hours}h offline` : `✨ ${g.prestige}`;
     return `<div class="gcard ${r} ${own ? 'own' : ''}" data-act="good" data-id="${g.id}">
       <span class="rar">${RARN[r]}</span>${own ? '<span class="owned">✓</span>' : ''}

@@ -169,3 +169,35 @@ export function townSVG(bizList) {
     <g transform="translate(0 178)"><g><g transform="scale(-1 1)">${car('#4da3ff')}</g><animateTransform attributeName="transform" type="translate" from="${W + 40} 0" to="-40 0" dur="${(dur * 1.3).toFixed(1)}s" begin="-${(dur / 2).toFixed(1)}s" repeatCount="indefinite"/></g></g>`;
   return `<svg class="townsvg" viewBox="0 -8 ${W} 188" height="188" xmlns="http://www.w3.org/2000/svg">${DEFS}${road}${parts.join('')}${cars}</svg>`;
 }
+
+// ===== Rua em primeira pessoa (aba Negócios): a rua vai até o horizonte e os negócios ficam dos dois lados =====
+export function streetView(bizList, per = 'day') {
+  const W = 400, H = 300, HZ = 118, VX = 200; // horizonte e ponto de fuga
+  const half = (y) => 8 + ((y - HZ) / (H - HZ)) * 112; // meia-largura da rua em cada altura
+  const left = [], right = [];
+  bizList.slice().reverse().forEach((b, i) => (i % 2 ? right : left).push(b)); // mais recentes na frente
+  const place = (list, side) => list.map((b, k) => {
+    const sc = 0.72 / (1 + 0.62 * k);
+    const y = HZ + (H - HZ) * (1 / (1 + 0.62 * k)) * 0.98;
+    const d = (B[b.id] || B.pastel)();
+    const w = d.w * sc * 1.35, h = d.h * sc * 1.35;
+    const edge = half(y) + 6 * sc;
+    const x = side < 0 ? VX - edge - w : VX + edge;
+    return { k, svg: `<g transform="translate(${x.toFixed(1)} ${(y - h).toFixed(1)}) scale(${(sc * 1.35).toFixed(3)})">${d.svg}</g>` };
+  });
+  const all = [...place(left, -1), ...place(right, 1)].sort((a, b) => b.k - a.k);
+  const road = `<path d="M${VX - half(H)},${H} L${VX - half(HZ)},${HZ} L${VX + half(HZ)},${HZ} L${VX + half(H)},${H} Z" fill="#4a4f5c"/>
+    <path d="M${VX - half(H) - 26},${H} L${VX - half(HZ) - 2},${HZ} L${VX - half(HZ)},${HZ} L${VX - half(H)},${H} Z" fill="#d9d3c7"/>
+    <path d="M${VX + half(H)},${H} L${VX + half(HZ)},${HZ} L${VX + half(HZ) + 2},${HZ} L${VX + half(H) + 26},${H} Z" fill="#d9d3c7"/>
+    ${[0, 1, 2, 3, 4, 5, 6].map((i) => { const t0 = 1 / (1 + 0.5 * i), t1 = 1 / (1 + 0.5 * (i + 0.45)); const y0 = HZ + (H - HZ) * t0, y1 = HZ + (H - HZ) * t1; return `<path d="M${VX - 3 * t0},${y0} L${VX - 3 * t1},${y1} L${VX + 3 * t1},${y1} L${VX + 3 * t0},${y0} Z" fill="#ffe066"/>`; }).join('')}`;
+  // carrinhos: um indo (encolhendo até o horizonte) e um vindo
+  // carro visto de trás (indo) e de frente (vindo), centrado na origem
+  const carView = (c, back) => `<g transform="translate(-14 -16)"><rect x="2" y="13" width="5" height="5" rx="1.5" fill="#222"/><rect x="21" y="13" width="5" height="5" rx="1.5" fill="#222"/><path d="M4,8 L7,1 H21 L24,8 Z" fill="${c}"/><path d="M7.5,7 L9,2.5 H19 L20.5,7 Z" class="w"/><rect x="1" y="7" width="26" height="8" rx="3" fill="${c}"/>${back ? '<rect x="3" y="9" width="5" height="2.5" rx="1" fill="#ff3b3b"/><rect x="20" y="9" width="5" height="2.5" rx="1" fill="#ff3b3b"/>' : '<rect x="3" y="9" width="5" height="2.5" rx="1" fill="#fff4c0" class="tlampl"/><rect x="20" y="9" width="5" height="2.5" rx="1" fill="#fff4c0" class="tlampl"/>'}<rect x="10" y="11" width="8" height="2" rx="1" fill="#0003"/></g>`;
+  const cars = `<g class="sv-car sv-go">${carView('#ff5d73', true)}</g><g class="sv-car sv-come">${carView('#4da3ff', false)}</g>`;
+  return `<svg class="streetview" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">${DEFS}
+    <path d="M0,${HZ} Q60,${HZ - 34} 130,${HZ - 14} T260,${HZ - 20} T400,${HZ - 30} V${HZ + 2} H0Z" fill="${per === 'night' ? '#2a2366' : per === 'dusk' ? '#9b6a9a' : '#a6dcf2'}"/>
+    <path d="M0,${HZ} Q90,${HZ - 18} 200,${HZ - 6} T400,${HZ - 10} V${HZ + 2} H0Z" fill="${per === 'night' ? '#1f4a35' : '#8fd17f'}"/>
+    <rect x="0" y="${HZ}" width="${W}" height="${H - HZ}" fill="url(#svgrass)"/>
+    <defs><linearGradient id="svgrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${per === 'night' ? '#245c35' : '#7fd27a'}"/><stop offset="1" stop-color="${per === 'night' ? '#163d23' : '#3f9e48'}"/></linearGradient></defs>
+    ${road}${all.map((x) => x.svg).join('')}${cars}</svg>`;
+}
