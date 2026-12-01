@@ -1571,3 +1571,5 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .biz .wxnote.cold { color: #2a74d1; } .biz .wxnote.hot { color: #d24a12; }
 .paytable .anypos { grid-column: 1 / -1; }
 .asset .right .muted { font-size: 10.5px; }
+.updbar { position: fixed; left: 50%; bottom: calc(var(--sb) + 96px); transform: translateX(-50%); z-index: 120; border: 0; border-radius: 20px; padding: 10px 16px; font: inherit; font-size: 14px; color: #3a2500; background: linear-gradient(180deg, #ffe27a, var(--gold)); box-shadow: 0 4px 0 var(--gold-d), 0 10px 24px #0005; white-space: nowrap; animation: updpulse 2s ease-in-out infinite; cursor: pointer; }
+@keyframes updpulse { 50% { transform: translateX(-50%) scale(1.05); } }

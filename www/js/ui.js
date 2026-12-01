@@ -254,7 +254,7 @@ const modalOpen = () => $('#modal-root').classList.contains('open');
 // ---------- ações ----------
 function act(fn, okMsg, el) {
   const r = fn();
-  if (typeof r === 'string') { toast('⚠️ ' + r, 'err'); return false; }
+  if (typeof r === 'string') { const short = el && el.dataset && +el.dataset.cost > C.s.cash && /insuficiente/.test(r) ? ` · faltam <b>${money(+el.dataset.cost - C.s.cash)}</b>` : ''; toast('⚠️ ' + r + short, 'err'); if (el && el.classList) { el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); } return false; }
   if (okMsg) toast(okMsg, 'ok');
   if (el) burst(el);
   C.afterAction();
@@ -309,7 +309,7 @@ const handlers = {
   friendadd: () => modal(`<h3>👥 Adicionar amigo</h3><p class="muted">Peça a tag da pessoa (aparece no topo do Ranking dela) e digite aqui. Ela recebe um <b>convite</b> para aceitar ou recusar.</p><input id="friendtag" placeholder="Ex: MARIA#1234" autocapitalize="characters"><button class="btn full" id="addfriendbtn" data-act="addfriendgo">Adicionar</button>`),
   ach: (d) => { const a = G.ACHIEVEMENTS.find((x) => x.id === d.id); toast(`${C.s.ach[a.id] ? a.icon : '🔒'} <b>${a.name}</b>: ${a.desc}`, C.s.ach[a.id] ? 'gold' : ''); },
   rename: () => {
-    const v = $('#newname').value.trim().slice(0, 18);
+    const v = G.cleanName($('#newname').value);
     if (!v) return;
     C.s.name = v; C.afterAction(); render(); toast('Nome alterado', 'ok');
   },
@@ -1478,7 +1478,7 @@ function inboxCard() {
 function eventCard() {
   const e = C.s.event;
   if (!e) return '';
-  return `<div class="event"><div class="evhead"><span class="evi">${e.icon}</span><div class="grow"><small>${e.gain ? 'BOA NOTÍCIA' : e.pay ? 'IMPREVISTO' : 'OPORTUNIDADE'}</small><b>${e.title}</b></div><span class="timer sm" data-live="evtime"></span></div>
+  return `<div class="event"><div class="evhead"><span class="evi">${e.icon}</span><div class="grow"><small>${e.gain ? 'BOA NOTÍCIA' : e.pay || e.forced ? 'IMPREVISTO' : 'OPORTUNIDADE'}</small><b>${e.title}</b></div><span class="timer sm" data-live="evtime"></span></div>
     <p>${e.text}</p>${e.cost || e.pay ? `<p class="evcost">${e.pay && !e.no ? 'Despesa obrigatória' : 'Custa'}: <b>${money(e.cost || e.pay)}</b>${e.payOrig || e.costOrig ? ` <s>${money(e.payOrig || e.costOrig)}</s>` : ''}</p>` : (e.payOrig || e.costOrig) ? '<p class="evcost">Custo para você: <b class="up">R$ 0</b></p>' : ''}${e.gain ? `<p class="evgain">Você recebe <b>${money(e.gain)}</b> 🎉</p>` : ''}${e.covered ? `<p class="evins">🛡️ Seu ${esc(e.insName)} ${e.saved ? `cobriu <b>${money(e.saved)}</b>` : 'te protegeu'}!</p>` : e.noIns ? `<p class="evnoins">💡 Um ${esc(e.noIns)} teria ajudado aqui. Veja em Vida → Seguros.</p>` : ''}
     <div class="btns">${e.no ? `<button class="btn ghost" data-act="event" data-yes="0">${e.no}</button>` : ''}<button class="btn ${e.pay && !e.no ? 'red' : ''}" data-act="event" data-yes="1" ${e.cost ? `data-cost="${e.cost}"` : ''}>${e.yes}</button></div></div>`;
 }
@@ -2078,7 +2078,7 @@ function vConquistas() {
 }
 function vAjustes() {
   const s = C.s;
-  return `${C.uid === G.CREATOR ? creatorTools() : ''}<div class="box col"><b>✏️ Seu nome</b><input id="newname" maxlength="18" value="${esc(s.name)}"><button class="btn full" data-act="rename">Salvar</button></div>
+  return `${C.uid === G.CREATOR ? creatorTools() : ''}<div class="box col"><b>✏️ Seu nome</b><input id="newname" maxlength="36" value="${esc(s.name)}"><button class="btn full" data-act="rename">Salvar</button></div>
   <div class="box col sndbox"><b>🔊 Som</b>
     <div class="lrow"><span>🎵 Música de fundo</span><button class="tgl ${A.settings().music ? 'on' : ''}" data-act="sndset" data-k="music"><i></i></button></div>
     <input type="range" min="0" max="1" step="0.05" value="${A.settings().mvol}" data-vol="mvol">
@@ -2230,6 +2230,7 @@ export function refresh(heavy = false) {
     drawSparks();
   }
 }
+export function softRender() { if (!modalOpen()) { const sc = $('#view').scrollTop; render(); $('#view').scrollTop = sc; } }
 export function onMarketTick() {
   refresh(true);
   if (ui.tab === 'empresas' && !modalOpen()) { const sc = $('#view').scrollTop; render(); $('#view').scrollTop = sc; }

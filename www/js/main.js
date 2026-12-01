@@ -40,7 +40,7 @@ function loginScreen(mode = 'login', msg = '') {
     <div class="brand small"><div class="bcoin">🪙</div><h1>Magnata</h1></div>
     <div class="loginbox">
       <h3>${signup ? 'Criar conta' : 'Entrar'}</h3>
-      ${signup ? '<input id="lname" maxlength="18" placeholder="Seu nome no jogo" autocomplete="nickname">' : ''}
+      ${signup ? '<input id="lname" maxlength="36" placeholder="Seu nome no jogo" autocomplete="nickname">' : ''}
       <input id="lemail" type="email" placeholder="E-mail" autocomplete="email" inputmode="email">
       <input id="lpass" type="password" placeholder="Senha${signup ? ' (mín. 6 caracteres)' : ''}" autocomplete="${signup ? 'new-password' : 'current-password'}">
       <p class="lerr" id="lerr">${msg}</p>
@@ -57,7 +57,7 @@ function loginScreen(mode = 'login', msg = '') {
   };
   $('lgo').onclick = async () => {
     const email = $('lemail').value, pw = $('lpass').value;
-    const name = signup ? $('lname').value.trim().slice(0, 18) : '';
+    const name = signup ? G.cleanName($('lname').value) : '';
     if (signup && !name) return err('Escolha um nome.');
     if (!email || !pw) return err('Preencha e-mail e senha.');
     $('lgo').disabled = true;
@@ -654,9 +654,19 @@ ctx.rebirth = () => {
 };
 
 let lastLevel = 0;
+function timersCheck() {
+  const s = ctx.s;
+  const done = G.checkCourse(s);
+  if (done) { notify('🎓', `Você concluiu o curso <b>${done.name}</b>!`); UI.toast(`🎓 Você concluiu: <b>${done.name}</b>!`, 'gold'); afterAction(); UI.render(); }
+  const tr = G.checkTrip(s);
+  if (tr) { notify('🧳', `Você voltou de <b>${tr.trip.name}</b> descansado(a): +10% de renda por 3h.`); UI.toast(`🧳 Você voltou de <b>${tr.trip.name}</b>! Descansado: +10% de renda por 3h${tr.first ? ' · 🛂 novo carimbo!' : ''}`, 'gold'); UI.confetti(); afterAction(); UI.render(); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx.s && started) tick(); });
 function tick() {
   const s = ctx.s;
   const now = Date.now();
+  // Cursos e viagens terminam pelo relógio, mesmo com o app em segundo plano
+  timersCheck();
   // Em segundo plano não conta aqui: tudo é calculado de uma vez ao voltar (com o limite offline)
   if (document.hidden) return;
   // Se o app ficou congelado (celular bloqueado / outro app), trata como tempo offline
@@ -666,10 +676,6 @@ function tick() {
   if (dt > 0) G.accrue(s, mk, dt);
   if (mk.update(now)) UI.onMarketTick();
   if (now - lastSeasonCheck > 3000) { lastSeasonCheck = now; seasonCheck(); solvencyCheck(); exclCheck(); }
-  const done = G.checkCourse(s);
-  if (done) { notify('🎓', `Você concluiu o curso <b>${done.name}</b>!`); UI.toast(`🎓 Você concluiu: <b>${done.name}</b>!`, 'gold'); afterAction(); UI.render(); }
-  const tr = G.checkTrip(s);
-  if (tr) { notify('🧳', `Você voltou de <b>${tr.trip.name}</b> descansado(a): +10% de renda por 3h.`); UI.toast(`🧳 Você voltou de <b>${tr.trip.name}</b>! Descansado: +10% de renda por 3h${tr.first ? ' · 🛂 novo carimbo!' : ''}`, 'gold'); UI.confetti(); afterAction(); UI.render(); }
   const lv = G.checkLove(s);
   if (lv) {
     if (lv.broke) { notify('💔', `<b>${esc(lv.broke)}</b> foi embora… o carinho acabou.`); UI.toast(`💔 ${lv.broke} foi embora… o carinho acabou.`, 'err'); }
@@ -687,12 +693,13 @@ function tick() {
   const insPaid = G.insTick(s, mk);
   if (insPaid) { notify('🛡️', `Mensalidade dos seguros: <b>${money(insPaid)}</b>`); afterAction(); }
   for (const r of G.ccTick(s)) {
-    if (r.paid) notify('💳', `Fatura do cartão de <b>${money(r.paid)}</b> paga automaticamente.`);
+    if (r.paid) { notify('💳', `Fatura do cartão de <b>${money(r.paid)}</b> paga automaticamente.`); UI.toast(`💳 Fatura de ${money(r.paid)} paga!`, 'ok'); }
     else { notify('⚠️', `Faltou dinheiro para a fatura do cartão: <b class="down">${money(r.late)}</b> foi para o rotativo (com juros). Pague em Investir → Cartão.`); UI.toast('⚠️ Fatura sem saldo: parte foi para o rotativo!', 'err'); }
-    afterAction();
+    afterAction(); UI.softRender();
   }
   for (const ev of G.eventTick(s, mk)) {
     if (typeof ev === 'string') { notify('📌', ev); UI.toast(ev, 'err'); }
+    else if (ev.auto) { notify('💰', `${ev.auto}: <b class="up">+${money(ev.gain)}</b> (recebido automaticamente)`); UI.toast(`${ev.auto}: +${money(ev.gain)} recebido automaticamente!`, 'gold'); UI.onEvent(); }
     else if (ev.newEvent) { UI.toast(`📨 Nova oportunidade: <b>${s.event.title}</b>`, 'gold'); UI.onEvent(); }
     else if (ev.pay) { notify('💰', `${ev.label} rendeu <b class="up">+${money(ev.pay)}</b>!`); UI.toast(`💰 ${ev.label}: +${money(ev.pay)}!`, 'gold'); }
     else if (ev.fail) { notify('😢', `${ev.label === 'Seu amigo' ? 'Seu amigo não pagou o empréstimo' : ev.fail + ' não deu certo'}… o dinheiro foi perdido.`); UI.toast(`😢 ${ev.fail} não pagou…`, 'err'); }
@@ -766,16 +773,27 @@ function start(s) {
 
 // ---------- atualização automática ----------
 let loadedVersion = null;
+let updateReady = false, lastInput = Date.now();
+['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { lastInput = Date.now(); }, true));
+async function doUpdate() {
+  G.save(ctx.s);
+  await pushCloud(true).catch(() => {});
+  location.reload();
+}
 async function checkUpdate() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
     const { v } = await r.json();
     if (loadedVersion === null) { loadedVersion = v; window.GAME_VERSION = v; return; }
-    if (v !== loadedVersion && started) {
-      G.save(ctx.s);
-      await pushCloud(true).catch(() => {});
-      UI.toast('🔄 Nova versão do jogo! Atualizando...', 'gold');
-      setTimeout(() => location.reload(), 1500);
+    if (v !== loadedVersion && started && !updateReady) {
+      // não recarrega no meio de uma ação: mostra um aviso e só atualiza sozinho se o jogador ficar parado
+      updateReady = true;
+      const bar = document.createElement('button');
+      bar.className = 'updbar';
+      bar.innerHTML = '🔄 <b>Nova versão disponível</b> · toque para atualizar';
+      bar.addEventListener('click', doUpdate);
+      document.body.appendChild(bar);
+      setInterval(() => { if (Date.now() - lastInput > 120_000 && !document.querySelector('#modal-root.open')) doUpdate(); }, 15_000);
     }
   } catch (e) { /* sem internet */ }
 }
@@ -788,11 +806,11 @@ function localOnboarding() {
   $('splash-box').innerHTML = `
     <div class="brand small"><div class="bcoin">🪙</div><h1>Magnata</h1></div>
     <div class="loginbox"><h3>Como você quer ser chamado?</h3>
-    <input id="pname" maxlength="18" placeholder="Seu nome">
+    <input id="pname" maxlength="36" placeholder="Seu nome">
     <button class="btn full" id="startbtn">Começar minha jornada 🚀</button></div>`;
   $('pname').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('startbtn').click(); });
   $('startbtn').onclick = () => {
-    const n = $('pname').value.trim().slice(0, 18);
+    const n = G.cleanName($('pname').value);
     if (!n) return;
     const s = G.newState(n);
     G.save(s);

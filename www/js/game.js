@@ -451,6 +451,8 @@ export function borrow(s, amt) {
   return null;
 }
 export function repay(s, amt) {
+  // "Tudo" pode vir com o valor arredondado da tela: se faltar só centavos/juros do último segundo, quita tudo
+  if (amt >= s.debt * 0.995 || s.debt - amt < 1) amt = Math.max(amt, s.debt);
   amt = Math.min(amt, s.debt, s.cash);
   if (!(amt > 0)) return 'Nada a pagar';
   s.debt -= amt; s.cash -= amt;
@@ -671,7 +673,7 @@ function eventPool(s, mk) {
 
   // ===== Vida amorosa =====
   if (L) {
-    add(2, { k: 'aniv_par', icon: '🎉', title: `Aniversário de ${L.partner.name}`, text: `Hoje é aniversário de ${L.partner.name}! Uma festa surpresa ia fazer sucesso…`, cost: R(day * 5), yes: 'Fazer festa surpresa', no: 'Só dar parabéns', fx: { aff: 25, msg: '🥳 Amou a surpresa!' }, nofx: { aff: -15, msg: '😒 Esperava mais…' } });
+    if (Date.now() - (s.lastAnivPar || 0) > SEASON_MS) add(2, { k: 'aniv_par', icon: '🎉', title: `Aniversário de ${L.partner.name}`, text: `Hoje é aniversário de ${L.partner.name}! Uma festa surpresa ia fazer sucesso…`, cost: R(day * 5), yes: 'Fazer festa surpresa', no: 'Só dar parabéns', fx: { aff: 25, msg: '🥳 Amou a surpresa!' }, nofx: { aff: -15, msg: '😒 Esperava mais…' } });
     if (L.stage >= 1) add(2, { k: 'briga', icon: '😤', title: 'Briguinha de casal', text: `Vocês discutiram por uma bobagem. Um jantar para fazer as pazes?`, cost: R(day * 2), yes: 'Pedir desculpas com jantar', no: 'Deixar esfriar', fx: { aff: 8, msg: '🥰 Fizeram as pazes!' }, nofx: { aff: -12, msg: '💔 Clima ficou pesado…' } });
     if (L.stage >= 2) add(1, { k: 'sogra', icon: '👵', title: 'Visita da sogra', text: `A família de ${L.partner.name} vem passar o fim de semana. Capricha no almoço?`, cost: R(day * 3), yes: 'Caprichar', no: 'Pedir pizza', fx: { aff: 12, msg: '😋 Todos amaram o almoço!' }, nofx: { aff: -5 } });
   } else {
@@ -689,6 +691,7 @@ export function makeEvent(s, mk) {
   let e = pool[0].ev;
   for (const x of pool) { r -= x.w; if (r < 0) { e = x.ev; break; } }
   s.lastEventK = e.k;
+  if (e.k === 'aniv_par') s.lastAnivPar = Date.now();
   return applyInsurance(s, { ...e, exp: Date.now() + 12 * MIN });
 }
 
@@ -744,6 +747,7 @@ export function eventTick(s, mk) {
     const e = s.event;
     s.event = null;
     if (e.forced) { const r = applyFx(s, e.fx); if (r.msg) out.push(r.msg); }
+    else if (e.gain && !e.cost) { applyFx(s, e.fx); s.stats.events = (s.stats.events || 0) + 1; addXP(s, 10); out.push({ auto: `${e.icon} ${e.title}`, gain: e.gain }); }
     else if (e.pay && !e.no) { payForced(s, e.pay); out.push(`💸 ${e.title}: pago automaticamente.`); }
     else if (e.nofx) { const r = applyFx(s, e.nofx); if (r.msg) out.push(r.msg); }
   }
@@ -1001,6 +1005,12 @@ export const grossBizProfit = (s, mk) => BUSINESSES.reduce((t, b) => t + bizProf
 // Valor da ação = lucro diário dos negócios × 400 ÷ 10 milhões de ações
 export const corpPrice = (s, mk) => (s.corp ? Math.max(0.01, (grossBizProfit(s, mk) * CORP.pe) / CORP.shares) : 0);
 export function canFound(s) { return (s.peakNW || 0) >= CORP.minNW && Object.values(s.biz).filter((x) => x > 0).length >= CORP.minBiz; }
+// Nome do jogador: até 18 caracteres contando emoji como 1, sem pedaços de emoji quebrados
+export function cleanName(v) {
+  let t = String(v || '').trim();
+  t = t.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+  return Array.from(t).slice(0, 18).join('').trim();
+}
 export function tickerFrom(name) { return (name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '') + 'XXXX').slice(0, 4) + '3'; }
 export function foundCorp(s, name, ticker) {
   if (s.corp) return 'Você já tem uma empresa';
