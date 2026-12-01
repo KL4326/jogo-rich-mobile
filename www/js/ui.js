@@ -671,7 +671,7 @@ function payBar() {
   const s = C.s;
   const card = s.payMode === 'card';
   return `<div class="paybar"><div class="pbrow"><span>Pagar com</span><div class="seg2">${[['cash', '💵 Dinheiro'], ['card', '💳 Cartão']].map(([m, n]) => `<button class="${(s.payMode || 'cash') === m ? 'on' : ''}" data-act="paymode" data-m="${m}">${n}</button>`).join('')}</div></div>
-    ${card ? `<div class="pbrow"><div class="parc">${G.PARCELAS.map((n) => `<button class="chipbtn ${(s.parc || 1) === n ? 'on' : ''}" data-act="parc" data-n="${n}">${n === 1 ? 'À vista' : n + 'x'}</button>`).join('')}</div></div><small>Limite disponível: <b data-live="ccavail"></b> · cashback ${Math.round(G.card(s).cashback * 100)}%</small>` : '<small>💡 No cartão você ganha cashback e pode parcelar.</small>'}${G.statusOf(s).disc ? `<small class="up">🏷️ Desconto de ${G.statusOf(s).name}: ${Math.round(G.statusOf(s).disc * 100)}% (já no preço)</small>` : ''}</div>`;
+    ${card ? `<div class="pbrow"><div class="parc">${G.PARCELAS.map((n) => `<button class="chipbtn ${(s.parc || 1) === n ? 'on' : ''}" data-act="parc" data-n="${n}">${n === 1 ? 'À vista' : n + 'x'}</button>`).join('')}</div></div><small>Limite disponível: <b data-live="ccavail"></b> · cashback ${Math.round(G.card(s).cashback * 100)}%</small><small class="payglobal">💳 Vale para todas as compras de Bens, Roupas, Amor e Viagens até você trocar.</small>` : '<small>💡 No cartão você ganha cashback e pode parcelar.</small>'}${G.statusOf(s).disc ? `<small class="up">🏷️ Desconto de ${G.statusOf(s).name}: ${Math.round(G.statusOf(s).disc * 100)}% (já no preço)</small>` : ''}</div>`;
 }
 const dp = (c) => G.discPrice(C.s, c);
 const costBtn = (act, data, cost, label = '') => `<button class="btn gold" data-act="${act}" ${dataAttrs(data)} data-cost="${cost}">${label}<span>${money(cost)}</span></button>`;
@@ -886,7 +886,7 @@ function lookPanel(tab, L, size = 110) {
 }
 const tabChip = (act, t, cur) => `<button class="${cur === t.id ? 'on' : ''}" data-act="${act}" data-t="${t.id}"><span>${t.icon}</span>${t.name}</button>`;
 const visBar = (cur) => LOOK_TABS.map((t) => tabChip('vis', t, cur)).join('') + '<span class="tabsep">🛍️ Loja</span>' + tabChip('vis', { id: 'lendas', icon: '🌟', name: 'Lendárias' }, cur) + SLOTS.map((t) => tabChip('vis', t, cur)).join('');
-const visPanel = (tab) => (tab === 'lendas' ? legendsPanel() : isLookTab(tab) ? lookPanel(tab, C.s.look) : `${payBar()}<div class="closet" data-cardable>${closetHTML(tab)}</div>`);
+const visPanel = (tab) => (tab === 'lendas' ? legendsPanel() : isLookTab(tab) ? lookPanel(tab, C.s.look) : `${payBar()}<p class="hint small">✨ Seu <b>estilo</b> soma <b>todas as peças que você já comprou</b>, mesmo as que não está vestindo. Toque na peça para comprar ou vestir.</p><div class="closet" data-cardable>${closetHTML(tab)}</div>`);
 function vVisual() {
   const s = C.s;
   const tab = ui.vis || 'corpo';
@@ -918,15 +918,15 @@ function closetHTML(slot) {
   if (slot === 'sets') return SETS.map((st) => {
     const cost = setCost(s, st);
     const wornAll = Object.entries(st.pieces).filter(([, v]) => v).every(([k, v]) => L[k] === v);
-    const btn = wornAll ? '<span class="pill ok">Vestindo</span>' : cost ? `<button class="btn gold sm" data-act="buyset" data-id="${st.id}" data-cost="${dp(cost)}"><span>${money(dp(cost))}</span></button>` : `<button class="btn sm" data-act="buyset" data-id="${st.id}">Vestir</button>`;
-    return `<div class="citem ${wornAll ? 'worn' : ''}"><div class="cprev">${avatarSVG({ ...L, ...st.pieces }, { size: 118 })}</div><b>${st.icon} ${st.name}</b><small>✨ ${Object.values(st.pieces).filter(Boolean).reduce((t, id) => t + CLOTH[id].style, 0)} de estilo</small>${btn}</div>`;
+    const btn = wornAll ? '<span class="pill ok">Vestindo</span>' : cost ? `<button class="btn gold sm" data-act="buyset" data-id="${st.id}" data-cost="${dp(cost)}"><em>Comprar</em><span>${money(dp(cost))}</span></button>` : `<button class="btn sm" data-act="buyset" data-id="${st.id}">Vestir</button>`;
+    return `<div class="citem ${wornAll ? 'worn' : ''}" ${wornAll ? '' : `data-act="buyset" data-id="${st.id}"`}><div class="cprev">${avatarSVG({ ...L, ...st.pieces }, { size: 118 })}</div><b>${st.icon} ${st.name}</b><small>✨ ${Object.values(st.pieces).filter(Boolean).reduce((t, id) => t + CLOTH[id].style, 0)} de estilo</small>${btn}</div>`;
   }).join('');
   return CLOTHES.filter((c) => c.slot === slot).map((c) => {
     const own = !!s.wardrobe[c.id];
     const worn = L[slot] === c.id;
     const btn = worn ? (['head', 'face', 'neck', 'back'].includes(slot) || c.cost > 0 ? `<button class="btn ghost sm" data-act="takeoff" data-slot="${slot}">Tirar</button>` : '<span class="pill ok">Usando</span>')
-      : own ? `<button class="btn sm" data-act="buycloth" data-id="${c.id}">Vestir</button>` : `<button class="btn gold sm" data-act="buycloth" data-id="${c.id}" data-cost="${dp(c.cost)}"><span>${money(dp(c.cost))}</span></button>`;
-    return `<div class="citem ${worn ? 'worn' : ''} ${c.shine ? 'lux' : ''}"><div class="cprev">${avatarSVG({ ...L, [slot]: c.id }, { size: 118 })}</div><b>${c.name}</b><small>✨ ${c.style} de estilo</small>${btn}</div>`;
+      : own ? `<button class="btn sm" data-act="buycloth" data-id="${c.id}">Vestir</button>` : `<button class="btn gold sm" data-act="buycloth" data-id="${c.id}" data-cost="${dp(c.cost)}"><em>Comprar</em><span>${money(dp(c.cost))}</span></button>`;
+    return `<div class="citem ${worn ? 'worn' : ''} ${c.shine ? 'lux' : ''}" ${worn ? '' : `data-act="buycloth" data-id="${c.id}"`}><div class="cprev">${avatarSVG({ ...L, [slot]: c.id }, { size: 118 })}</div><b>${c.name}</b><small>✨ ${c.style} de estilo</small>${btn}</div>`;
   }).join('');
 }
 // Atualiza só o que mudou no Visual (sem redesenhar a aba inteira nem mexer na rolagem)
@@ -1440,8 +1440,11 @@ function vInicio() {
 // 💎 Item exclusivo do momento (destaque dourado no Início)
 function exclusiveCards() {
   const s = C.s;
+  const nw = G.netWorth(s, C.mk);
   return G.activeExclusives().map((x) => {
     const own = !!(s.excl || {})[x.id];
+    // quem está longe do preço vê só uma faixa discreta (não desanima o jogador novo)
+    if (!own && nw < x.cost * 0.2) return `<div class="excltease" data-act="season"><span>${EXCL_ART[x.id] ? EXCL_ART[x.id]() : x.icon}</span><div class="grow"><b>✨ Item exclusivo desta temporada: ${esc(x.name)}</b><small>Para os mais ricos do jogo · ${money(x.cost)} · acaba em <span data-live="exclt:${x.id}"></span></small></div></div>`;
     return `<div class="exclcard ${own ? 'own' : ''}"><div class="exclrib">✨ EXCLUSIVO · NUNCA MAIS VOLTA ✨</div>
       <div class="exclbody"><div class="exclicon">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span><i>${x.fx || '✨'}</i>`}</div>
       <div class="grow"><small>${esc(x.tag)}</small><b>${esc(x.name)}</b><em>${esc(x.sub)}</em>
@@ -1638,7 +1641,7 @@ function vNegocios(head) {
       <span class="bico s-${b.sector}">${b.icon}${lvl ? `<i class="lv">${lvl}</i>` : ''}<em class="wx ${wxCls(reg)}" title="${WXN[reg]}">${WX[reg]}</em></span>
       <div class="grow">
         <b>${b.name}</b>
-        <span class="pill money">+${money(profit)}/dia</span>${reg === 1 ? `<small class="wxnote hot">🔥 Setor ${SECTOR[b.sector].name} em alta: +${Math.round((G.SECTOR_MULT[1] - 1) * 100)}% no lucro</small>` : reg === -1 ? `<small class="wxnote cold">❄️ Setor ${SECTOR[b.sector].name} em queda: −${Math.round((1 - G.SECTOR_MULT[-1]) * 100)}% no lucro (passa sozinho)</small>` : ''}
+        <span class="pill money">+${money(profit)}/dia</span>${reg === 1 ? `<small class="wxnote hot">🔥 Setor ${SECTOR[b.sector].name} em alta: +${Math.round((G.SECTOR_MULT[1] - 1) * 100)}% no lucro</small>` : reg === -1 ? `<small class="wxnote cold">❄️ Setor ${SECTOR[b.sector].name} em queda: −${Math.round((1 - G.SECTOR_MULT[-1]) * 100)}% no lucro (passa sozinho)</small>` : ''}${lvl ? (C.s.buffs || []).filter((x) => x.until > Date.now() && (x.id === b.id || x.id === '*')).map((x) => `<small class="wxnote ${x.mult >= 1 ? 'hot' : 'cold'}">${x.mult >= 1 ? '⚡' : '⚠️'} ${x.mult >= 1 ? '+' : '−'}${Math.round(Math.abs(x.mult - 1) * 100)}% no lucro${x.id === '*' ? ' (todos os negócios)' : ''} · acaba em ${dur(x.until - Date.now())}</small>`).join('') : ''}
         ${lvl && ms ? `<div class="bar thin"><i style="width:${Math.min(100, ((lvl - prevMs) / (ms - prevMs)) * 100)}%"></i></div><small>⭐ ${ms - lvl} p/ dobrar</small>` : `<small>${lvl ? '⭐ nível máximo de bônus' : SECTOR[b.sector].name}</small>`}
       </div>
       ${costBtn('buybiz', { id: b.id }, cost, lvl ? `<em>▲ ${n}</em>` : '<em>Abrir</em>')}
@@ -2224,6 +2227,13 @@ export function refresh(heavy = false) {
     el.style.width = Math.max(0, Math.min(100, liveWidth(el.dataset.liveW) * 100)) + '%';
   });
   const avail = C.s.payMode === 'card' ? G.ccAvail(C.s) : null;
+  // marca 💳 nos botões que vão cobrar no cartão
+  const onCard = C.s.payMode === 'card';
+  document.querySelectorAll('[data-cardable] [data-cost]').forEach((el) => {
+    const tag = el.querySelector(':scope > .cardtag');
+    if (onCard && !tag) el.insertAdjacentHTML('beforeend', '<i class="cardtag">💳</i>');
+    else if (!onCard && tag) tag.remove();
+  });
   document.querySelectorAll('[data-cost]').forEach((el) => el.classList.toggle('cant', (avail !== null && el.closest('[data-cardable]') ? avail : C.s.cash) < +el.dataset.cost));
   if (heavy) {
     document.querySelectorAll('[data-live-html]').forEach((el) => { el.innerHTML = liveHTML(el.dataset.liveHtml); });
