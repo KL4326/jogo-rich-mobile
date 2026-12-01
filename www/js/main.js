@@ -24,7 +24,7 @@ function startRain() {
   rain.innerHTML = html;
 }
 function splashMsg(text) {
-  $('splash-box').innerHTML = `<div class="brand"><div class="bcoin">🪙</div><h1>Magnata</h1><p class="tagline">Do zero ao bilhão</p></div><div class="loading"><span></span><span></span><span></span></div><p class="smsg">${text}</p>`;
+  $('splash-box').innerHTML = `<div class="brand"><div class="bcoin">🪙</div><h1>Magnata</h1><p class="tagline">Do lixo ao luxo...</p></div><div class="loading"><span></span><span></span><span></span></div><p class="smsg">${text}</p>`;
 }
 function hideSplash() {
   const sp = $('splash');
