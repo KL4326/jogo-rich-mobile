@@ -223,13 +223,28 @@ export const JOBS = [
 // Imóveis para aluguel (investimento)
 // Aluguel por dia (1 min). Retorno em ~2h, sem sofrer com o clima dos setores
 export const PROPERTIES = [
+  { id: 'quarto', name: 'Quarto para Estudante', icon: '🛏️', cost: 20000, rent: 150 },
   { id: 'kitnet', name: 'Kitnet', icon: '🚪', cost: 80000, rent: 600 },
+  { id: 'loja', name: 'Loja de Rua', icon: '🏪', cost: 150000, rent: 1150 },
   { id: 'apto', name: 'Apartamento', icon: '🏢', cost: 260000, rent: 2000 },
   { id: 'sala', name: 'Sala Comercial', icon: '🏬', cost: 650000, rent: 5200 },
   { id: 'praia', name: 'Casa de Temporada', icon: '🏖️', cost: 1.6e6, rent: 13200 },
+  { id: 'pousada', name: 'Pousada', icon: '🛖', cost: 4e6, rent: 31000 },
+  { id: 'hotelb', name: 'Hotel Boutique', icon: '🏨', cost: 1.2e7, rent: 92000 },
   { id: 'galpao', name: 'Galpão Logístico', icon: '🏭', cost: 3.2e7, rent: 260000 },
   { id: 'predio', name: 'Prédio Residencial', icon: '🏙️', cost: 9e7, rent: 720000 },
+  { id: 'edcomercial', name: 'Edifício Comercial', icon: '🏦', cost: 3e8, rent: 2.3e6 },
   { id: 'shopping', name: 'Shopping Center', icon: '🛍️', cost: 1.2e9, rent: 9.6e6 },
+  { id: 'resort', name: 'Resort à Beira-Mar', icon: '🏝️', cost: 4e9, rent: 3e7 },
+  { id: 'arranha', name: 'Arranha-céu', icon: '🌆', cost: 1.5e10, rent: 1.12e8 },
+  { id: 'bairro', name: 'Bairro Planejado', icon: '🏘️', cost: 6e10, rent: 4.4e8 },
+  { id: 'estadio', name: 'Estádio de Futebol', icon: '🏟️', cost: 2.5e11, rent: 1.8e9 },
+  { id: 'aeroporto', name: 'Aeroporto Privado', icon: '🛫', cost: 1e12, rent: 7.2e9 },
+  { id: 'smartcity', name: 'Cidade Inteligente', icon: '🌃', cost: 5e12, rent: 3.6e10 },
+  { id: 'ilharesort', name: 'Arquipélago de Resorts', icon: '🗺️', cost: 2.5e13, rent: 1.8e11 },
+  { id: 'orbital', name: 'Hotel Orbital', icon: '🛰️', cost: 1.2e14, rent: 8.6e11 },
+  { id: 'lunar', name: 'Colônia Lunar', icon: '🌕', cost: 6e14, rent: 4.3e12 },
+  { id: 'marte', name: 'Cidade em Marte', icon: '🔴', cost: 3e15, rent: 2.15e13 },
 ];
 
 // Bens. bonus = bônus no salário (veículos, só o melhor conta). hours = horas extras de renda offline (moradia, só a melhor conta)

@@ -339,10 +339,11 @@ export function netWorth(s, mk) {
   v += Object.values(s.fport || {}).reduce((t, h) => t + h.q * h.price, 0);
   v += allOwned(s).reduce((t, g) => t + g.cost * sellRate(g), 0);
   v += (s.companies || []).reduce((t, c) => t + c.invested * 0.6 * (1 - c.float), 0);
-  v += exclOwned(s).reduce((t, x) => t + x.cost, 0); // exclusivos valem o preço cheio (são raros)
+  // itens exclusivos não contam no patrimônio (não somem no renascimento e inflariam o ranking); valor aparece à parte
   v += (s.companies || []).reduce((t, c) => t + (c.bank ? c.bank.capital + bankLentTotal(c) : 0), 0); // banco: caixa + o que tem a receber
   return v - s.debt - (s.rot || 0) - ccOwed(s) - pDebtTotal(s) - Object.values(s.extCards || {}).reduce((t, k) => t + (k.used || 0), 0);
 }
+export const exclValue = (s) => exclOwned(s).reduce((t, x) => t + x.cost, 0);
 export const sellRate = (g) => (g.cat === 'veiculos' || g.cat === 'ceumar' ? 0.6 : g.cat === 'moradia' ? 0.9 : 0.75);
 
 // ---------- Simulação ----------
@@ -1034,6 +1035,12 @@ export function ensureLife(s) {
     }
   }
   s.pgoods = s.pgoods || {};
+  // exclusivos saíram do patrimônio: corrige a base da temporada de quem já tinha exclusivo (senão o % de crescimento despencaria)
+  if (!s.exclNwFix) {
+    s.exclNwFix = true;
+    const ev = exclValue(s);
+    if (ev > 0 && s.season) { if (s.season.start > 0) s.season.start = Math.max(1, s.season.start - ev); if (s.season.base > 0) s.season.base = Math.max(1, s.season.base - ev); }
+  }
   // Legado da fórmula antiga (quebrada): quem passou do teto fica com 50 pontos (+118%)
   // Anistia (uma vez): o imposto sobre fortuna antigo (1% a cada 6h) gerou dívidas impagáveis. Perdoa dívida e saldo negativo até o total de impostos já pagos.
   if (!s.taxAmnesty) {
@@ -1865,7 +1872,7 @@ function capTax(s, gain) {
   return t;
 }
 // patrimônio sem chamar incomeBreakdown (evita recursão)
-function netWorthFast(s, mk) { return netWorth(s, mk) - exclOwned(s).reduce((t, x) => t + x.cost, 0); } // exclusivos não pagam imposto de fortuna
+function netWorthFast(s, mk) { return netWorth(s, mk); } // exclusivos já ficam fora do patrimônio (não pagam fortuna)
 
 // ---------- 💀 Falência ----------
 export const BANKRUPT = { graceDays: 30, falidoDays: 1440, penalty: 0.3, auction: 0.5, bizAuction: 0.3, compAuction: 0.3 };

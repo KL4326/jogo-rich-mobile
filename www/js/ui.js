@@ -2112,7 +2112,7 @@ function offersCard() {
 }
 function exStripOf(s) {
   const ex = G.exclOwned(s);
-  return ex.length ? `<div class="myexcl"><div class="myexhead">💎 Seus exclusivos</div>${ex.map((x) => { const holding = s.look && s.look.hand === x.id; return `<div class="myexitem${holding ? ' holding' : ''}"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div class="grow"><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${holding ? '✋ Na mão do personagem' : '🎒 Guardado'}</em></div><div class="myexbtns">${HAND_ITEMS[x.id] ? `<button class="btn sm ${holding ? 'ghost' : 'gold'}" data-act="hand" data-id="${x.id}">${holding ? '🎒 Guardar' : '✋ Segurar'}</button>` : ''}${exOfferBtn(x)}</div></div>`; }).join('')}</div>` : '';
+  return ex.length ? `<div class="myexcl"><div class="myexhead">💎 Seus exclusivos <small>· valem ${money(G.exclValue(s))} (fora do patrimônio)</small></div>${ex.map((x) => { const holding = s.look && s.look.hand === x.id; return `<div class="myexitem${holding ? ' holding' : ''}"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div class="grow"><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${holding ? '✋ Na mão do personagem' : '🎒 Guardado'}</em></div><div class="myexbtns">${HAND_ITEMS[x.id] ? `<button class="btn sm ${holding ? 'ghost' : 'gold'}" data-act="hand" data-id="${x.id}">${holding ? '🎒 Guardar' : '✋ Segurar'}</button>` : ''}${exOfferBtn(x)}</div></div>`; }).join('')}</div>` : '';
 }
 function vBens() {
   const s = C.s;

@@ -1854,3 +1854,4 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .vipmark { font-size: 10px; font-weight: 800; color: #4a2500; background: linear-gradient(90deg, #ff8a3d, #ffd23c); border-radius: 6px; padding: 1px 5px; vertical-align: middle; }
 .crboost { display: flex; flex-direction: column; gap: 6px; background: #fff8dc; border-radius: 14px; padding: 8px 10px; margin: 6px 0; box-shadow: inset 0 0 0 2px #ffd23c; }
 .hsbtn.adbtn .hsc { background: radial-gradient(circle at 35% 28%, #fff, #ffe3ef 60%, #ffb3d1); box-shadow: 0 4px 0 #d94a92, 0 6px 14px #0004; }
+.myexhead small { font-family: "Fredoka"; font-size: 11.5px; opacity: .85; }
