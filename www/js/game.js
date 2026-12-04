@@ -167,7 +167,7 @@ export function vitalsTick(s, dt, offline = false) {
   else if (v.food > 50 && v.water > 50) v.hp = Math.min(100, v.hp + (100 / VIT.regenH) * h * k);
   return { dead: !offline && v.hp <= 0 };
 }
-export const carePrice = (s, mk, it) => Math.round(Math.max(it.base, Math.max(0, incomeBreakdown(s, mk).inc) * it.k));
+export const carePrice = (s, mk, it) => Math.round(Math.max(it.base, Math.max(0, netWorth(s, mk)) * (it.pct || 1) / 100));
 export function buyCare(s, mk, id) {
   const it = CARE.find((x) => x.id === id); if (!it) return 'Item não encontrado';
   const v = vit(s);

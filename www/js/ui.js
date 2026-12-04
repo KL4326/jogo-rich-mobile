@@ -1537,7 +1537,7 @@ function careModal(shop = 'mercado') {
       ${v.hp < VIT.weakHp ? '<p class="warnbox">😵 Vida baixa: seu salário está 25% menor. Coma, beba e se cuide!</p>' : ''}</div>
     <div class="seg2 caretabs"><button class="${shop === 'mercado' ? 'on' : ''}" data-act="care" data-shop="mercado">🛒 Mercado</button><button class="${shop === 'farmacia' ? 'on' : ''}" data-act="care" data-shop="farmacia">💊 Farmácia</button></div>
     <div class="carelist">${items.map((it) => { const pr = G.carePrice(s, C.mk, it); const need = it.cure && it.cure !== '*' && v.sick === it.cure; return `<div class="careitem ${need ? 'need' : ''}"><span class="cico">${it.icon}</span><div class="grow"><b>${it.name}${need ? ' <em>👈 você precisa</em>' : ''}</b><small>${eff(it)}</small></div><button class="btn sm gold" data-act="carebuy" data-id="${it.id}" data-cost="${pr}"><span>${money(pr)}</span></button></div>`; }).join('')}</div>
-    <p class="muted small">⏳ A fome e a sede caem com o tempo (fora do jogo bem mais devagar, e nunca chegam a matar). Se uma delas zerar, a vida começa a cair. Se a vida zerar, o personagem morre e renasce do zero (mantendo o legado). Os preços acompanham a sua renda.</p>`);
+    <p class="muted small">⏳ A fome e a sede caem com o tempo (fora do jogo bem mais devagar, e nunca chegam a matar). Se uma delas zerar, a vida começa a cair. Se a vida zerar, o personagem morre e renasce do zero (mantendo o legado). Os preços acompanham o seu patrimônio: os básicos (água, pão, café) custam 1% dele e os mais completos um pouco mais.</p>`);
 }
 // ---------- 🎬 Vídeo com recompensa (AdMob, só no app Android) ----------
 const ADS = { unit: 'ca-app-pub-6470810835985059/7899380045', testing: true }; // testing: anúncios de teste até o Google aprovar a conta
