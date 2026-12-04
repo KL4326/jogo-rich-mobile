@@ -306,7 +306,7 @@ const handlers = {
     act(() => (d.kind === 'borrow' ? G.borrow(C.s, v) : G.repay(C.s, v)), d.kind === 'borrow' ? '💳 Crédito liberado' : '✅ Pagamento feito');
     closeModal(); render();
   },
-  flow: () => modal(`<h3>📊 Seu dinheiro por dia</h3><div class="flow" data-live-html="flow"></div><p class="muted small">⏱️ Os valores “por dia” do jogo acontecem a cada <b>1 minuto real</b>. Já o <b>Ano</b> (temporada do ranking) é outra coisa: dura 4 dias reais.</p>`),
+  flow: () => modal(`<h3>📊 Seu dinheiro por dia</h3><div class="flow" data-live-html="flow"></div><p class="muted small">⏱️ Os valores “por dia” do jogo acontecem a cada <b>2 minutos reais</b>. Já o <b>Ano</b> (temporada do ranking) é outra coisa: dura 4 dias reais.</p>`),
   news: () => modal(`<h3>📺 Jornal do Mercado</h3><div class="news" data-live-html="news20"></div>`),
   info: (d) => modal(INFO[d.k]),
   delfriend: (d) => confirmBox('Remover essa pessoa dos seus amigos?', () => { C.removeFriend(d.id); render(); }),
@@ -2262,7 +2262,7 @@ export function openHelp() {
   modal(`<h3>📖 Como jogar</h3>
   <div class="helpl">
   <p><span>🎯</span><span>Seja a pessoa <b>mais rica da família</b>. Sem ficar tocando na tela: aqui vence quem toma as <b>melhores decisões</b>.</span></p>
-  <p><span>⏱️</span><span><b>Valores “por dia” = a cada 1 minuto real.</b> O dinheiro cai sozinho, até com o jogo fechado (por algumas horas).</span></p>
+  <p><span>⏱️</span><span><b>Valores “por dia” = a cada 2 minutos reais.</b> O dinheiro cai sozinho, até com o jogo fechado (por algumas horas).</span></p>
   <p><span>🎓</span><span>Estude para pegar empregos melhores.</span></p>
   <p><span>🏭</span><span>Abra negócios e suba de nível. A cada 10, 25, 50… níveis o lucro dobra!</span></p>
   <p><span>🔥</span><span>Cada setor tem um <b>clima</b> que muda toda hora. Leia o 📺 jornal e invista no setor que vai esquentar.</span></p>
@@ -2299,7 +2299,7 @@ function liveValue(key) {
     case 'yearleft': return dur(G.calendar().next - Date.now());
     case 'sgrow': { const g = G.seasonGrow(s, mk), p = G.seasonPct(s, mk); return { t: `${pctTxt(p)} (${g >= 0 ? '+' : ''}${money(g)})`, c: g >= 0 ? 'up' : 'down' }; }
     case 'falido': return s.bankrupt ? dur(s.bankrupt.until - Date.now()) : '';
-    case 'insolv': return s.insolvent ? dur(s.insolvent + G.BANKRUPT.graceDays * DAY_MS - Date.now()) : '';
+    case 'insolv': return s.insolvent ? dur(s.insolvent + G.BANKRUPT.graceDays * 60_000 - Date.now()) : '';
     case 'exclt': { const x = EXCL[arg]; return x ? dur(x.end - Date.now()) : ''; }
     case 'giftcd': { const t = ((s.love || {}).cd || {})[arg] || 0; return t > Date.now() ? '⏳ ' + dur(t - Date.now()) : '✅ pronto'; }
     case 'ccavail': return money(G.ccAvail(s));

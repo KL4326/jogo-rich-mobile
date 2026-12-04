@@ -1,6 +1,7 @@
 // ===== Dados estáticos do jogo =====
-// 1 dia de jogo = 1 minuto real. Todos os valores "por dia" seguem essa regra.
-export const DAY_MS = 60_000;
+// 1 dia de jogo = 2 minutos reais (até 04/12/2026 era 1 minuto). Todos os valores "por dia" seguem essa regra.
+export const DAY_MS = 120_000;
+export const MIN_MS = 60_000;
 
 export const SECTORS = [
   { id: 'tech', name: 'Tecnologia', icon: '💻' },
@@ -371,7 +372,7 @@ export const TRADE_FEE = 0.005; // corretagem 0,5%
 export const LOAN_RATE = 0.0012; // juros do empréstimo por dia
 
 // ===== Vida: viagens e amor =====
-// days = minutos reais (1 dia = 1 minuto)
+// days = minutos reais de viagem
 export const TRIP_CATS = [
   { id: 'cidades', name: 'Cidades', icon: '🏙️' },
   { id: 'estados', name: 'Estados', icon: '🗺️' },

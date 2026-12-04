@@ -2,7 +2,7 @@
 import { regime, BLOCK, EPOCH } from './market.js';
 import { CLOTH, CLOTHES, defaultLook, randomLook, LEGEND, LEGEND_COST } from './avatar.js';
 import {
-  DAY_MS, BUSINESSES, BIZ_GROWTH, BIZ_MILESTONES, COURSES, JOBS, PROPERTIES, GOODS, GOOD, ALL_GOODS,
+  DAY_MS, MIN_MS, BUSINESSES, BIZ_GROWTH, BIZ_MILESTONES, COURSES, JOBS, PROPERTIES, GOODS, GOOD, ALL_GOODS,
   CARDS, LEVEL_BONUS, TRADE_FEE, LOAN_RATE, RENT_NO_HOME, ASSETS, CRYPTOS, UNLOCKS, SECTORS,
   SEGMENTS, SEGMENT, STAFF, PRODUCT_TIERS, BRANCH, LINES, BUILDERS, SEG_COURSES, EXCLUSIVES, EXCL,
   OWN_TIERS, TRIPS, REST_BONUS, REST_HOURS, LOVE_STAGES, DATES, GIFTS, REPEAT_PENALTY, RING_COST, WEDDINGS, NAMES_F, NAMES_M,
@@ -207,7 +207,7 @@ export function bankWithdraw(s, id, amt) {
 }
 // Juros correndo e pagamento automático do devedor. Retorna os pagamentos a enviar por Pix.
 export function bankTick(s, mk, dt) {
-  const days = dt / 60_000, out = [];
+  const days = dt / DAY_MS, out = [];
   for (const c of s.companies || []) if (c.bank) for (const x of Object.values(c.bank.lent)) x.owed *= Math.pow(1 + x.rate / 100, days);
   const debts = Object.entries(s.bankDebts || {});
   if (!debts.length) return out;
@@ -384,7 +384,7 @@ function spend(s, amount, withCashback = false) {
 const addXP = (s, n) => { s.xp += n; };
 
 // ---------- Cartão de crédito como forma de pagamento ----------
-export const FATURA_MS = 30 * DAY_MS; // a fatura fecha a cada 30 dias do jogo
+export const FATURA_MS = 30 * MIN_MS; // a fatura fecha a cada 30 minutos reais
 export const PARCELAS = [1, 3, 6, 12];
 function ensureCC(s) { if (!s.cc) s.cc = { fatura: 0, parcels: [], nextClose: Date.now() + FATURA_MS }; return s.cc; }
 export function ccOwed(s) { const c = s.cc; return c ? c.fatura + c.parcels.reduce((t, p) => t + p.amt * p.left, 0) : 0; }
@@ -1738,13 +1738,13 @@ export function sellPlayerGood(s, pid) {
 
 // Criador do jogo: aparece destacado no ranking e fica fora da disputa da temporada
 export const CREATOR = 'XKSi4cIA7HaYsEFpvUvY9cM8bbp1';
-// ---------- Calendário (igual para todos): 1 minuto = 1 dia, 365 dias = 1 ano ----------
+// ---------- Calendário (igual para todos) ----------
 export const YEAR_DAYS = 365;
 export const INFLATION = 0.1;
 // O Ano 1 começou em 19/11/2026 (alinhado ao relógio do mercado)
-const CAL_EPOCH = EPOCH + 74 * YEAR_DAYS * DAY_MS;
+const CAL_EPOCH = EPOCH + 74 * YEAR_DAYS * MIN_MS;
 // A partir do Ano 25 (25/11/2026 17h10 de Brasília) cada ano = temporada de 3 dias reais.
-// Os "dias" do calendário são só visuais (365 por ano); a economia continua 1 minuto = 1 dia.
+// Os "dias" do calendário são só visuais (365 por ano); a economia usa 1 dia = 2 minutos reais.
 export const SEASON_START = 1795637400000, SEASON_FIRST = 25, SEASON_MS = 3 * 24 * 3600_000;
 export const SEASON2_START = 1796415000000, SEASON2_FIRST = 28, SEASON2_MS = 4 * 24 * 3600_000; // Ano 28: 04/12/2026 17h10 (Brasília)
 export function calendar(now = Date.now()) {
@@ -1761,10 +1761,10 @@ export function calendar(now = Date.now()) {
     const start = SEASON_START + k * SEASON_MS;
     return { year: SEASON_FIRST + k, day: Math.floor((into / SEASON_MS) * YEAR_DAYS) + 1, start, next: start + SEASON_MS, len: SEASON_MS };
   }
-  const d = Math.max(0, Math.floor((now - CAL_EPOCH) / DAY_MS));
+  const d = Math.max(0, Math.floor((now - CAL_EPOCH) / MIN_MS));
   const year = Math.floor(d / YEAR_DAYS) + 1;
-  const next = Math.min(SEASON_START, CAL_EPOCH + year * YEAR_DAYS * DAY_MS);
-  return { year, day: (d % YEAR_DAYS) + 1, start: next - YEAR_DAYS * DAY_MS, next, len: YEAR_DAYS * DAY_MS };
+  const next = Math.min(SEASON_START, CAL_EPOCH + year * YEAR_DAYS * MIN_MS);
+  return { year, day: (d % YEAR_DAYS) + 1, start: next - YEAR_DAYS * MIN_MS, next, len: YEAR_DAYS * MIN_MS };
 }
 // ---------- Legado: bônus permanente de renda (renascer e prêmios de temporada) ----------
 // Legado com retorno decrescente: os primeiros pontos valem muito, depois cada vez menos, até o teto de +300%
@@ -1872,7 +1872,7 @@ export const TAX = {
   ganho: 0.15, // ganho de capital: lucro ao vender ações/cripto e dinheiro do IPO
   bens: 0.02, // IPVA/IPTU: 2% por temporada do valor dos bens e imóveis
   fortuna: 0.01, fortunaMin: 1e9, // 1% por temporada sobre o patrimônio acima de R$ 1 bi
-  seasonDays: 5760, // 1 temporada = 4 dias reais = 5.760 minutos
+  seasonDays: 2880, // 1 temporada = 4 dias reais = 2.880 dias do jogo
   wealthCap: 0.25, // IPVA/IPTU + fortuna somados nunca passam de 25% da renda bruta
 };
 export function incomeTax(daily) {
@@ -1900,7 +1900,7 @@ export function solvencyTick(s, mk) {
   const nw = netWorth(s, mk);
   if (nw < 0) {
     if (!s.insolvent) { s.insolvent = Date.now(); return { warn: true }; }
-    if (Date.now() - s.insolvent >= BANKRUPT.graceDays * DAY_MS) return { bankrupt: declareBankruptcy(s, mk) };
+    if (Date.now() - s.insolvent >= BANKRUPT.graceDays * MIN_MS) return { bankrupt: declareBankruptcy(s, mk) };
     return null;
   }
   if (s.insolvent) { s.insolvent = null; return { recovered: true }; }
@@ -1932,7 +1932,7 @@ export function declareBankruptcy(s, mk) {
   s.cash += Math.max(0, left);
   s.debt = 0; s.rot = 0; delete s.cc;
   s.insolvent = null;
-  s.bankrupt = { at: Date.now(), until: Date.now() + BANKRUPT.falidoDays * DAY_MS, owed, raised };
+  s.bankrupt = { at: Date.now(), until: Date.now() + BANKRUPT.falidoDays * MIN_MS, owed, raised };
   s.stats.bankrupt = (s.stats.bankrupt || 0) + 1;
   return { owed, raised, forgiven: Math.max(0, -left), sold, fportIds };
 }
