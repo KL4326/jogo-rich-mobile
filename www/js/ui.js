@@ -1769,7 +1769,7 @@ function vNegocios(head) {
       shownLocked = true;
       return `<div class="biz mystery"><span class="bico">❔</span><div class="grow"><b>Negócio secreto</b><small>Abra o anterior para revelar</small></div></div>`;
     }
-    const n = ui.bizN === 'max' ? Math.max(1, G.bizMaxBuy(b, lvl, s.cash)) : ui.bizN;
+    const n = ui.bizN === 'max' ? Math.max(1, G.bizMaxBuy(b, lvl, s.cash)) : Math.max(1, Math.min(ui.bizN, G.BIZ_MAX - lvl));
     const cost = G.bizCost(b, lvl, n);
     const ms = G.nextMilestone(lvl);
     const reg = mk.sectorNow(b.sector);
@@ -1780,9 +1780,9 @@ function vNegocios(head) {
       <div class="grow">
         <b>${b.name}</b>
         <span class="pill money">+${money(profit)}/dia</span>${reg === 1 ? `<small class="wxnote hot">🔥 Setor ${SECTOR[b.sector].name} em alta: +${Math.round((G.SECTOR_MULT[1] - 1) * 100)}% no lucro</small>` : reg === -1 ? `<small class="wxnote cold">❄️ Setor ${SECTOR[b.sector].name} em queda: −${Math.round((1 - G.SECTOR_MULT[-1]) * 100)}% no lucro (passa sozinho)</small>` : ''}${lvl ? (C.s.buffs || []).filter((x) => x.until > Date.now() && (x.id === b.id || x.id === '*')).map((x) => `<small class="wxnote ${x.mult >= 1 ? 'hot' : 'cold'}">${x.mult >= 1 ? '⚡' : '⚠️'} ${x.mult >= 1 ? '+' : '−'}${Math.round(Math.abs(x.mult - 1) * 100)}% no lucro${x.id === '*' ? ' (todos os negócios)' : ''} · acaba em ${dur(x.until - Date.now())}${x.why ? `<br>Motivo: ${esc(x.why)}` : ''}</small>`).join('') : ''}
-        ${lvl && ms ? `<div class="bar thin"><i style="width:${Math.min(100, ((lvl - prevMs) / (ms - prevMs)) * 100)}%"></i></div><small>⭐ ${ms - lvl} p/ dobrar</small>` : `<small>${lvl ? '⭐ nível máximo de bônus' : SECTOR[b.sector].name}</small>`}
+        ${lvl && ms ? `<div class="bar thin"><i style="width:${Math.min(100, ((lvl - prevMs) / (ms - prevMs)) * 100)}%"></i></div><small>⭐ ${ms - lvl} p/ dobrar</small>` : `<small>${lvl >= G.BIZ_MAX ? `🏆 Nível ${G.BIZ_MAX} (máximo)` : lvl ? '⭐ nível máximo de bônus' : SECTOR[b.sector].name}</small>`}
       </div>
-      ${costBtn('buybiz', { id: b.id }, cost, lvl ? `<em>▲ ${n}</em>` : '<em>Abrir</em>')}
+      ${lvl >= G.BIZ_MAX ? `<span class="pill ok bizmax">🏆 Nível máximo</span>` : costBtn('buybiz', { id: b.id }, cost, lvl ? `<em>▲ ${n}</em>` : '<em>Abrir</em>')}
     </div>`;
   }).join('');
   return `${title('🏭', 'Negócios', 'empresas')}${head}

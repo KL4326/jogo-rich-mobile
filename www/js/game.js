@@ -63,13 +63,14 @@ export const bizCost = (b, lvl, n = 1) => {
   const r = BIZ_GROWTH;
   return b.cost * Math.pow(r, lvl) * (Math.pow(r, n) - 1) / (r - 1);
 };
+export const BIZ_MAX = 50; // nível máximo de cada negócio
 export function bizMaxBuy(b, lvl, cash) {
   const r = BIZ_GROWTH;
   const n = Math.floor(Math.log(cash * (r - 1) / (b.cost * Math.pow(r, lvl)) + 1) / Math.log(r));
-  return Math.max(0, n);
+  return Math.max(0, Math.min(n, BIZ_MAX - lvl));
 }
-export const bizMult = (lvl) => Math.pow(2, BIZ_MILESTONES.filter((m) => lvl >= m).length);
-export const nextMilestone = (lvl) => BIZ_MILESTONES.find((m) => lvl < m);
+export const bizMult = (lvl) => Math.pow(2, BIZ_MILESTONES.filter((m) => Math.min(lvl, BIZ_MAX) >= m).length);
+export const nextMilestone = (lvl) => BIZ_MILESTONES.find((m) => lvl < m && m <= BIZ_MAX);
 export const SECTOR_MULT = { 1: 1.3, 0: 1, '-1': 0.75 };
 
 export function card(s) { return CARDS[s.cardMax]; }
@@ -138,7 +139,7 @@ export function offlineHours(s) {
 export function bizProfit(s, b, mk) {
   const lvl = s.biz[b.id] || 0;
   if (!lvl) return 0;
-  return b.profit * lvl * bizMult(lvl) * SECTOR_MULT[mk.sectorNow(b.sector)] * levelMult(s) * buffMult(s, b.id) * (1 + statusOf(s).biz) * (1 + exclBonus(s, 'biz'));
+  return b.profit * Math.min(lvl, BIZ_MAX) * bizMult(lvl) * SECTOR_MULT[mk.sectorNow(b.sector)] * levelMult(s) * buffMult(s, b.id) * (1 + statusOf(s).biz) * (1 + exclBonus(s, 'biz'));
 }
 export function buffMult(s, id) {
   const now = Date.now();
@@ -545,7 +546,9 @@ export function takeJob(s, id) {
 export function buyBiz(s, id, n) {
   const b = BUSINESSES.find((x) => x.id === id);
   const lvl = s.biz[id] || 0;
+  if (lvl >= BIZ_MAX) return `${b.name} já está no nível máximo (${BIZ_MAX})`;
   if (n === 'max') n = bizMaxBuy(b, lvl, s.cash);
+  n = Math.min(n, BIZ_MAX - lvl);
   if (n < 1) return 'Dinheiro insuficiente';
   const cost = bizCost(b, lvl, n);
   const e = spend(s, cost); if (e) return e;
@@ -1035,6 +1038,8 @@ export function ensureLife(s) {
     }
   }
   s.pgoods = s.pgoods || {};
+  // negócios limitados ao nível 50: quem passou volta para 50 (o lucro passa a ser o do nível 50)
+  for (const id in s.biz || {}) if (s.biz[id] > BIZ_MAX) s.biz[id] = BIZ_MAX;
   // exclusivos saíram do patrimônio: corrige a base da temporada de quem já tinha exclusivo (senão o % de crescimento despencaria)
   if (!s.exclNwFix) {
     s.exclNwFix = true;
