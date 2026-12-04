@@ -996,6 +996,7 @@ function offlineProgress() {
     left -= d;
   }
   G.vitalsTick(s, away, true); // fora do jogo: cai devagar e nunca mata
+  const shield = G.offlineShield(s, away);
   for (const p of G.bankTick(s, mk, counted)) Cloud.sendPix(ctx.uid, s.name, p.owner, p.amount, `Pagamento ${p.bankName}`.slice(0, 50), { kind: 'loanpay', bank: p.bank }).catch(() => {});
   const nw1 = G.netWorth(s, mk);
   s.last = now;
@@ -1007,6 +1008,7 @@ function offlineProgress() {
     <p>Você ficou fora por <b>${h >= 1 ? h.toFixed(1) + ' horas' : Math.round(away / 60000) + ' minutos'}</b>.</p>
     <div class="offgain ${renda >= 0 ? 'up' : 'down'}">${renda >= 0 ? '+' : ''}${money(renda)}</div>
     <p class="muted">Renda enquanto esteve fora${Math.abs(mercado) >= 1 ? ` · Mercado (ações e cripto): <b class="${mercado >= 0 ? 'up' : 'down'}">${mercado >= 0 ? '+' : ''}${money(mercado)}</b>` : ''}</p>
+    ${shield ? `<p class="small up">🛡️ Proteção offline (${G.offlineHours(s)}h): nenhuma punição enquanto você esteve fora${shield.skipped.length ? ` · ${shield.skipped.map(esc).join(', ')} passou sem efeito` : ''}${shield.cc ? ' · a fatura do cartão fecha daqui a 10 min, dá tempo de pagar' : ''}.</p>` : ''}
     <p class="muted small">⏳ Fora do jogo os primeiros ${G.OFFLINE.fullMins} min rendem 100% e o resto rende ${Math.round(G.OFFLINE.eff * 100)}%, por até <b>${G.offlineHours(s)}h</b>${away > cap ? ' (seu limite acabou antes de você voltar)' : ''}. Aumente o limite com cartões e moradia.</p>
     <button class="btn full" data-act="close">Continuar</button></div>`);
 }

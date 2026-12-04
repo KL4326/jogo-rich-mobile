@@ -131,6 +131,21 @@ const allOwned = (s) => ALL_GOODS.filter((g) => s.goods[g.id]).concat(pgoods(s))
 export const prestige = (s) => (s.bonusPrestige || 0) + exclOwned(s).reduce((t, x) => t + x.prestige, 0) + allOwned(s).reduce((p, g) => p + g.prestige, 0) + styleOf(s) + tripPrestige(s) + (s.love && s.love.wedding ? (WEDDINGS.find((w) => w.id === s.love.wedding) || { prestige: 0 }).prestige : 0);
 // Tempo fora do jogo: os primeiros minutos rendem 100%, o resto rende metade, até o limite de horas
 export const OFFLINE = { fullMins: 5, eff: 0.5, maxHours: 10 };
+// 🛡️ Proteção offline: durante o mesmo tempo da renda offline, nada de punição enquanto o jogador está fora.
+// Imprevistos/oportunidades que venceram somem sem efeito, faturas fecham só depois que ele volta e o prazo de falência pausa.
+export function offlineShield(s, away) {
+  const prot = Math.min(away, offlineHours(s) * 3600_000);
+  if (prot <= 0) return null;
+  const now = Date.now(), from = now - away, until = from + prot;
+  const out = { prot, skipped: [] };
+  if (s.event && s.event.exp <= until) { out.skipped.push(s.event.title); s.event = null; }
+  const grace = 10 * 60_000; // 10 min para pagar a fatura depois de voltar
+  if (s.cc && s.cc.nextClose <= until) { while (s.cc.nextClose <= until - FATURA_MS) s.cc.nextClose += FATURA_MS; s.cc.nextClose = Math.max(s.cc.nextClose, now + grace); out.cc = true; }
+  for (const k of Object.values(s.extCards || {})) if ((k.next || 0) <= until) { k.next = now + grace; out.cc = true; }
+  if (s.insolvent) s.insolvent = Math.min(now, s.insolvent + prot);
+  if (s.nextEvent && s.nextEvent < now) s.nextEvent = now + 3 * 60_000;
+  return out;
+}
 export function offlineHours(s) {
   const home = homeOf(s);
   return Math.min(OFFLINE.maxHours, card(s).hours + (home ? home.hours : 0));
