@@ -703,21 +703,21 @@ export const BUILDERS = {
 export const builderSlots = (segId, tier) => { const B = BUILDERS[segId]; return Object.keys(B.types[tier].imp).map((id) => ({ id, ...B.lib[id] })); };
 
 // ===== Vida, fome e sede =====
-// Mercado e Farmácia do jogo (sempre abertos). Preço = maior entre o valor base e "pct"% do seu patrimônio.
+// Mercado e Farmácia do jogo (sempre abertos). Preço = maior entre o valor base e "pct"% da sua renda diária líquida (sempre cabe no que você ganha).
 export const CARE = [
-  { id: 'pao', shop: 'mercado', icon: '🥖', name: 'Pão na chapa', base: 8, pct: 1, food: 15 },
-  { id: 'lanche', shop: 'mercado', icon: '🍔', name: 'Lanche', base: 25, pct: 1.5, food: 35 },
-  { id: 'pf', shop: 'mercado', icon: '🍛', name: 'Prato feito', base: 40, pct: 2, food: 60 },
-  { id: 'jantar', shop: 'mercado', icon: '🥩', name: 'Jantar chique', base: 150, pct: 3, food: 100, hp: 5 },
-  { id: 'agua', shop: 'mercado', icon: '💧', name: 'Garrafa de água', base: 4, pct: 1, water: 30 },
-  { id: 'cafe', shop: 'mercado', icon: '☕', name: 'Café', base: 6, pct: 1, water: 15, food: 5 },
-  { id: 'suco', shop: 'mercado', icon: '🧃', name: 'Suco natural', base: 12, pct: 1.2, water: 50, food: 5 },
-  { id: 'refri', shop: 'mercado', icon: '🥤', name: 'Refrigerante 2L', base: 15, pct: 1.3, water: 70 },
-  { id: 'vitc', shop: 'farmacia', icon: '🍊', name: 'Vitamina C', base: 20, pct: 1.5, hp: 15 },
-  { id: 'analgesico', shop: 'farmacia', icon: '💊', name: 'Analgésico', base: 15, pct: 1.5, hp: 10, cure: 'enxaqueca' },
-  { id: 'antigripal', shop: 'farmacia', icon: '🤧', name: 'Antigripal', base: 30, pct: 2, hp: 10, cure: 'gripe' },
-  { id: 'soro', shop: 'farmacia', icon: '🧪', name: 'Soro + Probiótico', base: 35, pct: 2, hp: 10, water: 30, cure: 'virose' },
-  { id: 'consulta', shop: 'farmacia', icon: '🩺', name: 'Consulta médica', base: 300, pct: 4, hp: 50, cure: '*' },
+  { id: 'pao', shop: 'mercado', icon: '🥖', name: 'Pão na chapa', base: 8, pct: 25, food: 15 },
+  { id: 'lanche', shop: 'mercado', icon: '🍔', name: 'Lanche', base: 25, pct: 30, food: 35 },
+  { id: 'pf', shop: 'mercado', icon: '🍛', name: 'Prato feito', base: 40, pct: 35, food: 60 },
+  { id: 'jantar', shop: 'mercado', icon: '🥩', name: 'Jantar chique', base: 150, pct: 45, food: 100, hp: 5 },
+  { id: 'agua', shop: 'mercado', icon: '💧', name: 'Garrafa de água', base: 4, pct: 25, water: 30 },
+  { id: 'cafe', shop: 'mercado', icon: '☕', name: 'Café', base: 6, pct: 25, water: 15, food: 5 },
+  { id: 'suco', shop: 'mercado', icon: '🧃', name: 'Suco natural', base: 12, pct: 28, water: 50, food: 5 },
+  { id: 'refri', shop: 'mercado', icon: '🥤', name: 'Refrigerante 2L', base: 15, pct: 28, water: 70 },
+  { id: 'vitc', shop: 'farmacia', icon: '🍊', name: 'Vitamina C', base: 20, pct: 30, hp: 15 },
+  { id: 'analgesico', shop: 'farmacia', icon: '💊', name: 'Analgésico', base: 15, pct: 30, hp: 10, cure: 'enxaqueca' },
+  { id: 'antigripal', shop: 'farmacia', icon: '🤧', name: 'Antigripal', base: 30, pct: 35, hp: 10, cure: 'gripe' },
+  { id: 'soro', shop: 'farmacia', icon: '🧪', name: 'Soro + Probiótico', base: 35, pct: 35, hp: 10, water: 30, cure: 'virose' },
+  { id: 'consulta', shop: 'farmacia', icon: '🩺', name: 'Consulta médica', base: 300, pct: 60, hp: 50, cure: '*' },
 ];
 export const SICKNESS = {
   gripe: { name: 'Gripe', icon: '🤧', hpH: 6, cure: 'Antigripal' },

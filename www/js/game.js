@@ -167,7 +167,7 @@ export function vitalsTick(s, dt, offline = false) {
   else if (v.food > 50 && v.water > 50) v.hp = Math.min(100, v.hp + (100 / VIT.regenH) * h * k);
   return { dead: !offline && v.hp <= 0 };
 }
-export const carePrice = (s, mk, it) => Math.round(Math.max(it.base, Math.max(0, netWorth(s, mk)) * (it.pct || 1) / 100));
+export const carePrice = (s, mk, it) => Math.round(Math.max(it.base, Math.max(0, incomeBreakdown(s, mk).net) * (it.pct || 25) / 100));
 export function buyCare(s, mk, id) {
   const it = CARE.find((x) => x.id === id); if (!it) return 'Item não encontrado';
   const v = vit(s);
@@ -908,7 +908,7 @@ function eventPool(s, mk) {
 
   // ===== Vida amorosa =====
   if (L) {
-    if (Date.now() - (s.lastAnivPar || 0) > SEASON_MS) add(2, { k: 'aniv_par', icon: '🎉', title: `Aniversário de ${L.partner.name}`, text: `Hoje é aniversário de ${L.partner.name}! Uma festa surpresa ia fazer sucesso…`, cost: R(day * 5), yes: 'Fazer festa surpresa', no: 'Só dar parabéns', fx: { aff: 25, msg: '🥳 Amou a surpresa!' }, nofx: { aff: -15, msg: '😒 Esperava mais…' } });
+    if (Date.now() - (s.lastAnivPar || 0) > calendar().len) add(2, { k: 'aniv_par', icon: '🎉', title: `Aniversário de ${L.partner.name}`, text: `Hoje é aniversário de ${L.partner.name}! Uma festa surpresa ia fazer sucesso…`, cost: R(day * 5), yes: 'Fazer festa surpresa', no: 'Só dar parabéns', fx: { aff: 25, msg: '🥳 Amou a surpresa!' }, nofx: { aff: -15, msg: '😒 Esperava mais…' } });
     if (L.stage >= 1) add(2, { k: 'briga', icon: '😤', title: 'Briguinha de casal', text: `Vocês discutiram por uma bobagem. Um jantar para fazer as pazes?`, cost: R(day * 2), yes: 'Pedir desculpas com jantar', no: 'Deixar esfriar', fx: { aff: 8, msg: '🥰 Fizeram as pazes!' }, nofx: { aff: -12, msg: '💔 Clima ficou pesado…' } });
     if (L.stage >= 2) add(1, { k: 'sogra', icon: '👵', title: 'Visita da sogra', text: `A família de ${L.partner.name} vem passar o fim de semana. Capricha no almoço?`, cost: R(day * 3), yes: 'Caprichar', no: 'Pedir pizza', fx: { aff: 12, msg: '😋 Todos amaram o almoço!' }, nofx: { aff: -5 } });
   } else {
@@ -1446,14 +1446,16 @@ export function lifeOf(p, c) {
   const decline = 7 * 24 * HOUR;
   return { hype, stable, decline };
 }
+export const MAX_VERSION = 5; // V5 é a versão final: não envelhece
 export function freshness(p, now = Date.now(), c = null) {
   const t = now - p.launched, L = lifeOf(p, c);
   if (t < L.hype) return 1.5 - (0.5 * t) / L.hype;
+  if ((p.v || 1) >= MAX_VERSION) return 1;
   if (t < L.hype + L.stable) return 1;
   return Math.max(0.5, 1 - (0.5 * (t - L.hype - L.stable)) / L.decline);
 }
 // quanto tempo até começar a envelhecer
-export const freshLeft = (p, c, now = Date.now()) => { const L = lifeOf(p, c); return Math.max(0, p.launched + L.hype + L.stable - now); };
+export const freshLeft = (p, c, now = Date.now()) => { if ((p.v || 1) >= MAX_VERSION) return Infinity; const L = lifeOf(p, c); return Math.max(0, p.launched + L.hype + L.stable - now); };
 const topTier = (c) => c.products.reduce((m, p) => Math.max(m, p.tier), 0);
 export const wageOf = (c, role) => STAFF_MAP[role].pct * PRODUCT_TIERS[topTier(c)].rev * SEGMENT[c.seg].k;
 // Salário real: base × aumento dado na greve × reajuste anual
@@ -1585,6 +1587,7 @@ export function removeProduct(s, id, tier) {
 export function newVersion(s, id, tier, build) {
   const c = findComp(s, id); if (!c) return 'Empresa não encontrada';
   const p = c.products.find((x) => x.tier === tier); if (!p) return 'Produto não encontrado';
+  if ((p.v || 1) >= MAX_VERSION) return `${p.model} já está na versão final (V${MAX_VERSION})`;
   if (devsOf(c).some((d) => d.tier === tier)) return 'Esse produto já está em desenvolvimento';
   if (freeLines(c) <= 0) return 'Todas as linhas de produção estão ocupadas';
   if (build) { const e = checkBuild(c.seg, build, tier); if (e) return e; }
@@ -1743,7 +1746,15 @@ const CAL_EPOCH = EPOCH + 74 * YEAR_DAYS * DAY_MS;
 // A partir do Ano 25 (25/11/2026 17h10 de Brasília) cada ano = temporada de 3 dias reais.
 // Os "dias" do calendário são só visuais (365 por ano); a economia continua 1 minuto = 1 dia.
 export const SEASON_START = 1795637400000, SEASON_FIRST = 25, SEASON_MS = 3 * 24 * 3600_000;
+export const SEASON2_START = 1796415000000, SEASON2_FIRST = 28, SEASON2_MS = 4 * 24 * 3600_000; // Ano 28: 04/12/2026 17h10 (Brasília)
 export function calendar(now = Date.now()) {
+  // a partir do Ano 28 cada ano dura 4 dias reais (até o Ano 27 eram 3)
+  if (now >= SEASON2_START) {
+    const k = Math.floor((now - SEASON2_START) / SEASON2_MS);
+    const into = (now - SEASON2_START) % SEASON2_MS;
+    const start = SEASON2_START + k * SEASON2_MS;
+    return { year: SEASON2_FIRST + k, day: Math.floor((into / SEASON2_MS) * YEAR_DAYS) + 1, start, next: start + SEASON2_MS, len: SEASON2_MS };
+  }
   if (now >= SEASON_START) {
     const k = Math.floor((now - SEASON_START) / SEASON_MS);
     const into = (now - SEASON_START) % SEASON_MS;
@@ -1861,7 +1872,7 @@ export const TAX = {
   ganho: 0.15, // ganho de capital: lucro ao vender ações/cripto e dinheiro do IPO
   bens: 0.02, // IPVA/IPTU: 2% por temporada do valor dos bens e imóveis
   fortuna: 0.01, fortunaMin: 1e9, // 1% por temporada sobre o patrimônio acima de R$ 1 bi
-  seasonDays: 4320, // 1 temporada = 3 dias reais = 4.320 dias do jogo
+  seasonDays: 5760, // 1 temporada = 4 dias reais = 5.760 minutos
   wealthCap: 0.25, // IPVA/IPTU + fortuna somados nunca passam de 25% da renda bruta
 };
 export function incomeTax(daily) {

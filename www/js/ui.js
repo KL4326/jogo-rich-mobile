@@ -306,7 +306,7 @@ const handlers = {
     act(() => (d.kind === 'borrow' ? G.borrow(C.s, v) : G.repay(C.s, v)), d.kind === 'borrow' ? '💳 Crédito liberado' : '✅ Pagamento feito');
     closeModal(); render();
   },
-  flow: () => modal(`<h3>📊 Seu dinheiro por dia</h3><div class="flow" data-live-html="flow"></div><p class="muted small">⏱️ Os valores “por dia” do jogo acontecem a cada <b>1 minuto real</b>. Já o <b>Ano</b> (temporada do ranking) é outra coisa: dura 3 dias reais.</p>`),
+  flow: () => modal(`<h3>📊 Seu dinheiro por dia</h3><div class="flow" data-live-html="flow"></div><p class="muted small">⏱️ Os valores “por dia” do jogo acontecem a cada <b>1 minuto real</b>. Já o <b>Ano</b> (temporada do ranking) é outra coisa: dura 4 dias reais.</p>`),
   news: () => modal(`<h3>📺 Jornal do Mercado</h3><div class="news" data-live-html="news20"></div>`),
   info: (d) => modal(INFO[d.k]),
   delfriend: (d) => confirmBox('Remover essa pessoa dos seus amigos?', () => { C.removeFriend(d.id); render(); }),
@@ -789,7 +789,7 @@ function seasonModal() {
   const nw = G.netWorth(s, mk), gain = G.rebirthGain(nw), why = G.canRebirth(s, mk);
   const hist = (s.seasonHist || []).slice(0, 6);
   modal(`<h3>📅 Ano ${cal.year} · dia ${cal.day}/365</h3>
-    <p class="muted">O ano (temporada) vira em <b data-live="yearleft"></b>. Cada temporada dura <b>3 dias</b> e todos os jogadores viram juntos.</p>
+    <p class="muted">O ano (temporada) vira em <b data-live="yearleft"></b>. Cada temporada dura <b>4 dias</b> e todos os jogadores viram juntos.</p>
     <div class="seasonme"><small>${G.seasonCat(s) === 'rb' ? 'Você renasceu: disputa nos 🔁 Renascidos com seu patrimônio' : 'Você está nos 🏛️ Veteranos: cresceu neste ano'}</small><b ${G.seasonCat(s) === 'rb' ? 'data-live="nw"' : 'data-live="sgrow"'}></b></div>
     <h4>🏁 Ranking do ano</h4>
     ${seasonBoards(cal.year, true)}
@@ -1188,8 +1188,8 @@ function vCompany(id) {
         ${rv ? `<div class="review"><span class="rstars">${starsHTML(rv.stars)}</span><small>nota ${rv.score}</small></div>${rv.notes.map((n) => `<small class="critic">“${esc(n)}”</small>`).join('')}
           <small>🏷️ Preço ${money(p.build.price)} · custo ${money(rv.cost)}${p.build.price < rv.cost ? ' <b class="down">(na vitrine sai pelo custo)</b>' : ''} · ≈${fmtUnits(G.productUnits(c, p))} vendas/dia · <b class="${G.productBase(c, p) >= 0 ? 'up' : 'down'}">${money(G.productBase(c, p) * f)}/dia</b></small>`
           : `<small>${money(tierInfo.rev * seg.k * f)}/dia de vendas base · ${freshLabel(f)}</small>`}
-        <div class="bar thin fresh"><i style="width:${Math.round((f / 1.5) * 100)}%"></i></div><small>${freshLabel(f)}${fl > 0 ? ` · em alta por mais ${durL(fl)}` : ''}</small>${sale}</div>
-        <div class="col">${G.freeLines(c) <= 0 || inDev(i) ? '' : `<button class="btn sm ghost" data-act="newver" data-id="${c.id}" data-t="${i}" data-cost="${G.devCost(seg, i, true)}">🆕 Nova versão<span>${money(G.devCost(seg, i, true))}</span></button>`}${rv ? `<button class="btn sm ghost" data-act="setprice" data-id="${c.id}" data-t="${i}">💲 Preço</button>` : ''}${inDev(i) ? '<small class="muted">🧪 nova versão em desenvolvimento</small>' : `<button class="btn sm ghost rm" data-act="rmprod" data-id="${c.id}" data-t="${i}">🗑️ Tirar</button>`}</div></div>`;
+        <div class="bar thin fresh"><i style="width:${Math.round((f / 1.5) * 100)}%"></i></div><small>${(p.v || 1) >= G.MAX_VERSION ? `🏆 V${G.MAX_VERSION}: versão final, não envelhece` : `${freshLabel(f)}${fl > 0 ? ` · em alta por mais ${durL(fl)}` : ''} · V${p.v || 1} de ${G.MAX_VERSION}`}</small>${sale}</div>
+        <div class="col">${G.freeLines(c) <= 0 || inDev(i) || (p.v || 1) >= G.MAX_VERSION ? '' : `<button class="btn sm ghost" data-act="newver" data-id="${c.id}" data-t="${i}" data-cost="${G.devCost(seg, i, true)}">🆕 Nova versão<span>${money(G.devCost(seg, i, true))}</span></button>`}${rv ? `<button class="btn sm ghost" data-act="setprice" data-id="${c.id}" data-t="${i}">💲 Preço</button>` : ''}${inDev(i) ? '<small class="muted">🧪 nova versão em desenvolvimento</small>' : `<button class="btn sm ghost rm" data-act="rmprod" data-id="${c.id}" data-t="${i}">🗑️ Tirar</button>`}</div></div>`;
     }
     const dv = inDev(i);
     if (dv) return `<div class="prodrow dev"><span class="bi">${k.icon}</span><div class="grow"><b>🧪 ${esc(dv.model)} <small class="muted">${k.name}</small></b><div class="bar"><i data-live-w="cdev:${c.id}:${i}"></i></div><small>Fica pronto em <span data-live="cdevt:${c.id}:${i}"></span></small></div></div>`;
@@ -1537,7 +1537,7 @@ function careModal(shop = 'mercado') {
       ${v.hp < VIT.weakHp ? '<p class="warnbox">😵 Vida baixa: seu salário está 25% menor. Coma, beba e se cuide!</p>' : ''}</div>
     <div class="seg2 caretabs"><button class="${shop === 'mercado' ? 'on' : ''}" data-act="care" data-shop="mercado">🛒 Mercado</button><button class="${shop === 'farmacia' ? 'on' : ''}" data-act="care" data-shop="farmacia">💊 Farmácia</button></div>
     <div class="carelist">${items.map((it) => { const pr = G.carePrice(s, C.mk, it); const need = it.cure && it.cure !== '*' && v.sick === it.cure; return `<div class="careitem ${need ? 'need' : ''}"><span class="cico">${it.icon}</span><div class="grow"><b>${it.name}${need ? ' <em>👈 você precisa</em>' : ''}</b><small>${eff(it)}</small></div><button class="btn sm gold" data-act="carebuy" data-id="${it.id}" data-cost="${pr}"><span>${money(pr)}</span></button></div>`; }).join('')}</div>
-    <p class="muted small">⏳ A fome e a sede caem com o tempo (fora do jogo bem mais devagar, e nunca chegam a matar). Se uma delas zerar, a vida começa a cair. Se a vida zerar, o personagem morre e renasce do zero (mantendo o legado). Os preços acompanham o seu patrimônio: os básicos (água, pão, café) custam 1% dele e os mais completos um pouco mais.</p>`);
+    <p class="muted small">⏳ A fome e a sede caem com o tempo (fora do jogo bem mais devagar, e nunca chegam a matar). Se uma delas zerar, a vida começa a cair. Se a vida zerar, o personagem morre e renasce do zero (mantendo o legado). Os preços acompanham a sua renda: os básicos (água, pão, café) custam 25% do que você ganha por dia e os mais completos um pouco mais. Se faltar dinheiro, é só esperar uns instantes.</p>`);
 }
 // ---------- 🎬 Vídeo com recompensa (AdMob, só no app Android) ----------
 const ADS = { unit: 'ca-app-pub-6470810835985059/7899380045', testing: true }; // testing: anúncios de teste até o Google aprovar a conta
