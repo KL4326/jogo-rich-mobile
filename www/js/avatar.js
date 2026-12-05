@@ -524,8 +524,27 @@ export const HAND_ITEMS = {
   </g>`,
 };
 
+// Supercarro (vista lateral) vermelho e preto
+export const ferrariSVG = (cls = '') => `<svg class="${cls}" viewBox="0 0 220 90" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="frb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4a3d"/><stop offset=".55" stop-color="#d0101e"/><stop offset="1" stop-color="#7a0610"/></linearGradient>
+    <linearGradient id="frg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fd6ff"/><stop offset=".5" stop-color="#2b3a55"/><stop offset="1" stop-color="#0d1320"/></linearGradient>
+    <radialGradient id="frw"><stop offset="0" stop-color="#d9dde3"/><stop offset=".45" stop-color="#7d838d"/><stop offset=".55" stop-color="#1a1a1e"/><stop offset="1" stop-color="#050505"/></radialGradient></defs>
+  <ellipse cx="110" cy="80" rx="100" ry="6" fill="#0005"/>
+  <path d="M8,62 Q6,50 22,46 L58,40 Q78,22 112,20 Q140,19 160,32 L196,40 Q214,44 214,58 L212,66 Q200,70 186,68 L44,70 Q20,70 8,62 Z" fill="url(#frb)" stroke="#4a0308" stroke-width="1.5"/>
+  <path d="M66,40 Q84,26 112,25 Q136,25 152,36 L148,42 L70,44 Z" fill="url(#frg)" stroke="#111" stroke-width="1.5"/>
+  <path d="M108,26 L104,43" stroke="#111" stroke-width="3"/>
+  <path d="M12,58 Q60,54 120,54 Q180,54 212,56 L212,62 Q160,60 110,60 Q60,61 10,63 Z" fill="#111"/>
+  <path d="M152,36 L196,42 Q206,44 208,50 L176,48 Z" fill="#111"/>
+  <path d="M22,48 Q60,44 100,46" stroke="#ff8a7a" stroke-width="2" fill="none" opacity=".8"/>
+  <path d="M160,46 h20" stroke="#111" stroke-width="3"/>
+  <rect x="200" y="46" width="12" height="5" rx="2" fill="#ffe9a0"/><rect x="6" y="52" width="8" height="5" rx="2" fill="#ff2a2a"/>
+  <path d="M190,30 L212,30 L210,36 L192,38 Z" fill="#111"/>
+  <g transform="translate(52 66)"><circle r="17" fill="url(#frw)"/><circle r="6" fill="#d0101e"/><path d="M0,-14 L0,14 M-14,0 L14,0 M-10,-10 L10,10 M10,-10 L-10,10" stroke="#c9ccd2" stroke-width="2"/></g>
+  <g transform="translate(170 66)"><circle r="17" fill="url(#frw)"/><circle r="6" fill="#d0101e"/><path d="M0,-14 L0,14 M-14,0 L14,0 M-10,-10 L10,10 M10,-10 L-10,10" stroke="#c9ccd2" stroke-width="2"/></g>
+</svg>`;
 // ===== Arte dos itens exclusivos (para vitrines e cartões) =====
 export const EXCL_ART = {
+  ferrari: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="xfz"><stop offset="0" stop-color="#ff6b5b" stop-opacity=".6"/><stop offset="1" stop-color="#d0101e" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#xfz)"/><g transform="translate(2 30) scale(.436)">${ferrariSVG().replace(/<\/?svg[^>]*>/g, '')}</g><path class="xzap" d="M18,24 l5,-8 l-1,6 l5,-1 l-6,9 Z" fill="#ffd23c"/><path class="xzap z2" d="M82,26 l-4,-8 l5,5 l2,-6 l1,10 Z" fill="#ffd23c"/></svg>`,
   samehada: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
     <defs><radialGradient id="xsz"><stop offset="0" stop-color="#7fe0ff" stop-opacity=".7"/><stop offset="1" stop-color="#2a8fe0" stop-opacity="0"/></radialGradient>
       <linearGradient id="xsh" x1="0" x2="1"><stop offset="0" stop-color="#6aa3c4"/><stop offset=".5" stop-color="#3d6a8a"/><stop offset="1" stop-color="#25465e"/></linearGradient></defs>
