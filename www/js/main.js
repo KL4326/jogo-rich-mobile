@@ -553,9 +553,19 @@ ctx.refreshApps = async (force = false) => {
   if (!ctx.uid || !Cloud.getApps) return ctx.apps;
   if (!force && Date.now() - appsAt < 180_000) return ctx.apps;
   if (appsLoading) return appsLoading;
-  appsLoading = Cloud.getApps().then((list) => { ctx.apps = Object.fromEntries(list.map((a) => [a.id, a])); appsAt = Date.now(); ctx.appsVer = (ctx.appsVer || 0) + 1; return ctx.apps; }).catch(() => ctx.apps).finally(() => { appsLoading = null; });
+  appsLoading = Cloud.getApps().then((list) => { ctx.apps = Object.fromEntries(list.map((a) => [a.id, a])); pruneApps(); appsAt = Date.now(); ctx.appsVer = (ctx.appsVer || 0) + 1; return ctx.apps; }).catch(() => ctx.apps).finally(() => { appsLoading = null; });
   return appsLoading;
 };
+// Apps cuja empresa não existe mais (renasceu, morreu, fechou ou faliu): os meus são apagados; os de outros somem da Loja
+function pruneApps() {
+  const mine = new Set((ctx.s.companies || []).map((c) => compDocId(c)));
+  const known = Object.keys(ctx.companies || {}).length > 0;
+  for (const [id, a] of Object.entries(ctx.apps)) {
+    if (a.owner === ctx.uid) { if (!mine.has(id)) { Cloud.delApp(id).catch(() => {}); delete ctx.apps[id]; } }
+    else if (known && !ctx.companies[id]) delete ctx.apps[id];
+  }
+}
+ctx.pruneApps = () => { pruneApps(); ctx.appsVer = (ctx.appsVer || 0) + 1; };
 ctx.myAppComps = () => (ctx.s.companies || []).filter((c) => APP_SEGS.includes(c.seg));
 ctx.appIdOf = (c) => compDocId(c);
 ctx.saveApp = async (c, data) => {
@@ -772,6 +782,7 @@ function removeFriend(uid) {
 
 // ---------- Jogo ----------
 function afterAction() {
+  if (ctx.uid && ctx.apps && Object.keys(ctx.apps).length) pruneApps(); // empresa sumiu → app sai da Loja
   const nw = G.netWorth(ctx.s, mk);
   const newCard = G.checkCard(ctx.s, nw);
   const lvlBefore = G.level(ctx.s);
