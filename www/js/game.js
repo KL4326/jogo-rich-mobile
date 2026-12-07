@@ -267,16 +267,9 @@ export function die(s, mk) {
   const nw = netWorth(s, mk);
   const gain = rebirthGain(nw);
   const sold = Object.keys(s.fport || {});
-  const fresh = newStateBase(s.name, s.look, Date.now());
-  for (const k of ['cash', 'debt', 'biz', 'port', 'props', 'goods', 'poup', 'cdb', 'tes', 'cardMax', 'peakNW']) s[k] = fresh[k];
-  s.pgoods = {}; s.companies = []; s.fport = {}; s.ins = {}; s.buffs = [];
-  delete s.corp; delete s.cc; delete s.loans; delete s.courseQ;
-  s.payMode = 'cash';
+  resetLife(s);
   s.legacy = { pts: Math.min(LEGACY.maxPts, legacyPts(s) + gain), n: ((s.legacy || {}).n || 0) + 1, year: calendar().year, best: Math.max(nw, (s.legacy || {}).best || 0) };
   s.season = { year: calendar().year, start: netWorth(s, mk), base: Math.max((s.season || {}).base || 0, nw) };
-  s.wear = 0;
-  s.adj = { wage: 1, ins: 1, manut: 1 };
-  s.vit = { hp: 100, food: 100, water: 100, sick: null };
   s.deaths = (s.deaths || 0) + 1;
   return { gain, nw, sold };
 }
@@ -1856,27 +1849,51 @@ export function seasonPrize(s, place, year) {
   s.seasonHist = (s.seasonHist || []).map((h) => (h.year === year ? { ...h, place } : h));
   return pts;
 }
+// Dívidas que impedem renascer (precisam ser pagas antes)
+export function openDebts(s) {
+  const list = [];
+  if (s.debt >= 1) list.push(['🏛️ Empréstimo do Banco Central', s.debt]);
+  if ((s.rot || 0) >= 1) list.push(['🔁 Rotativo do cartão', s.rot]);
+  if (ccOwed(s) >= 1) list.push(['🧾 Fatura e parcelas do cartão', ccOwed(s)]);
+  for (const d of Object.values(s.bankDebts || {})) if (d.owed >= 1) list.push([`🏦 Dívida com ${d.bankName}`, d.owed]);
+  for (const k of Object.values(s.extCards || {})) if ((k.used || 0) >= 1) list.push([`💳 Fatura do cartão ${k.name}`, k.used]);
+  if (s.cash < 0) list.push(['💸 Saldo negativo', -s.cash]);
+  return list;
+}
 export function canRebirth(s, mk) {
   const nw = netWorth(s, mk);
   if (nw < LEGACY.minNW) return `Precisa de pelo menos ${(LEGACY.minNW / 1e6).toLocaleString('pt-BR')} milhões de patrimônio`;
   if ((s.legacy || {}).year === calendar().year) return 'Você já renasceu neste ano. Espere a virada!';
+  const debts = openDebts(s);
+  if (debts.length) return `Pague suas dívidas antes de renascer: ${debts.map(([n, v]) => `${n} (R$ ${Math.ceil(v).toLocaleString('pt-BR')})`).join(', ')}. Tudo no app 🏦 Banco do celular.`;
   return null;
 }
-// Recomeça a economia do zero e ganha pontos de legado. Mantém a vida (visual, roupas, estudos, profissão, viagens, amor, troféus, amigos, nível).
+// Zera a vida inteira. Fica: legado (bônus), itens exclusivos, skins lendárias e a conta (nome, amigos, troféus, títulos, fotos e conversas).
+function resetLife(s) {
+  const fresh = newStateBase(s.name, s.look, Date.now());
+  for (const k of ['cash', 'debt', 'biz', 'port', 'props', 'goods', 'poup', 'cdb', 'tes', 'cardMax', 'peakNW', 'xp', 'edu', 'course']) s[k] = fresh[k];
+  s.job = s.startJob = starterJob();
+  s.pgoods = {}; s.companies = []; s.fport = {}; s.ins = {}; s.buffs = []; s.courseQ = []; s.wardrobe = {}; s.trips = {}; s.appStyle = 0;
+  s.bankDebts = {}; s.rot = 0; s.debtLog = []; s.exOffer = {}; s.held = {}; s.loanAsk = {};
+  for (const k of Object.values(s.extCards || {})) k.used = 0;
+  delete s.corp; delete s.cc; delete s.loans; delete s.love; delete s.candidate; delete s.trip; delete s.event; delete s.pending;
+  // visual: mantém corpo, cabelo, olhos e barba; roupas voltam ao básico (skin lendária e exclusivo na mão continuam)
+  const d = defaultLook((s.look || {}).sex || 'm');
+  s.look = { ...(s.look || {}), top: d.top, bottom: d.bottom, shoes: d.shoes, head: null, face: null, neck: null, back: null };
+  s.payMode = 'cash';
+  s.vit = { hp: 100, food: 100, water: 100, sick: null };
+  s.wear = 0;
+  s.adj = { wage: 1, ins: 1, manut: 1 };
+}
+// Recomeça do zero e ganha pontos de legado.
 export function rebirth(s, mk) {
   const why = canRebirth(s, mk); if (why) return why;
   const nw = netWorth(s, mk);
   const gain = rebirthGain(nw);
   const sold = Object.keys(s.fport || {});
-  const fresh = newStateBase(s.name, s.look, Date.now());
-  for (const k of ['cash', 'debt', 'biz', 'port', 'props', 'goods', 'poup', 'cdb', 'tes', 'cardMax', 'peakNW']) s[k] = fresh[k];
-  s.pgoods = {}; s.companies = []; s.fport = {}; s.ins = {}; s.buffs = [];
-  delete s.corp; delete s.cc; delete s.loans;
-  s.payMode = 'cash';
+  resetLife(s);
   s.legacy = { pts: Math.min(LEGACY.maxPts, legacyPts(s) + gain), n: ((s.legacy || {}).n || 0) + 1, year: calendar().year, best: Math.max(nw, (s.legacy || {}).best || 0) };
   s.season = { year: calendar().year, start: netWorth(s, mk), base: Math.max((s.season || {}).base || 0, nw) };
-  s.wear = 0;
-  s.adj = { wage: 1, ins: 1, manut: 1 };
   return { gain, nw, sold };
 }
 

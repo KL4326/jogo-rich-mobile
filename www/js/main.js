@@ -883,8 +883,10 @@ function finishSeason({ ended, grow, pct, rb, nw, inflation, wore, wear, adj }) 
   afterAction(); UI.render(); pushCloud(true).catch(() => {});
 }
 ctx.rebirth = () => {
+  const comps = (ctx.s.companies || []).map((c) => compDocId(c));
   const r = G.rebirth(ctx.s, mk);
   if (typeof r === 'string') return r;
+  for (const id of comps) { if (ctx.apps[id]) { Cloud.delApp(id).catch(() => {}); delete ctx.apps[id]; } }
   for (const id of r.sold) Cloud.setHolder(id, ctx.uid, 0).catch(() => {});
   notify('🔁', `Você renasceu! Ganhou <b>+${r.gain} de legado</b>. Agora sua renda tem <b>+${Math.round((G.legacyMult(ctx.s) - 1) * 100)}%</b> para sempre.`);
   afterAction(); UI.render(); pushCloud(true).catch(() => {});
@@ -907,8 +909,8 @@ function death() {
   for (const id of r.sold) Cloud.setHolder(id, ctx.uid, 0).catch(() => {});
   notify('🪦', `Você morreu… e renasceu do zero. Manteve o legado${r.gain ? ` e ganhou <b>+${r.gain}</b> pontos` : ''}. Cuide da fome, da sede e da saúde!`);
   UI.modal(`<div class="celebrate death"><div class="rip">🪦</div><h3>Você morreu…</h3>
-    <p>Fome, sede ou doença levaram a vida do seu personagem. Ele <b>renasceu do zero</b>: dinheiro, negócios, bens e empresas ficaram para trás.</p>
-    <p>✅ Você <b>manteve</b> nível, estudos, visual, amigos, troféus e o <b>legado</b>${r.gain ? ` (+${r.gain} pontos pelo patrimônio de ${money(r.nw)})` : ''}.</p>
+    <p>Fome, sede ou doença levaram a vida do seu personagem. Ele <b>renasceu do zero</b>: tudo ficou para trás.</p>
+    <p>✅ Ficaram com você: o <b>legado</b>, os itens exclusivos, as skins lendárias, amigos e troféus. O resto (nível, estudos, profissão, roupas, relacionamento) recomeçou do zero${r.gain ? ` (+${r.gain} pontos pelo patrimônio de ${money(r.nw)})` : ''}.</p>
     <p class="muted small">💡 Fique de olho nas barras ❤️ 🍔 💧 na tela inicial e compre comida, bebida e remédios no Mercado e na Farmácia.</p>
     <button class="btn full" data-act="close">Recomeçar 💪</button></div>`);
   afterAction(); UI.render(); pushCloud(true).catch(() => {});
