@@ -1858,3 +1858,6 @@ s.old { opacity: .6; font-size: 12px; margin-left: 4px; }
 .biz .bizmax { font-size: 12px; white-space: nowrap; }
 .hscar.hsferrari { font-size: 0; width: min(46cqw, 34cqh); left: 0; bottom: 9%; z-index: 1; filter: drop-shadow(0 8px 8px #0005); }
 .hscar.hsferrari svg { width: 100%; height: auto; display: block; }
+/* O Um Anel na mão: personagem fica meio invisível, tremeluzindo */
+.avatar.invis { animation: invis 3.2s ease-in-out infinite; filter: drop-shadow(0 0 6px #ffd86b88); }
+@keyframes invis { 0%, 100% { opacity: .45; } 50% { opacity: .75; } }

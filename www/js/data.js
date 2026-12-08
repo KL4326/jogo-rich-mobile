@@ -559,6 +559,9 @@ export const EXCLUSIVES = [
   // Ano 28 (de 04/12 17h10 a 08/12 17h10, horário de Brasília)
   { id: 'ferrari', name: 'Ferrari Rosso Nero', sub: 'Supercarro único em vermelho e preto', icon: '🏎️', fx: '🔥', tag: 'Lenda das pistas', cost: 1e19, needRebirth: true, car: true,
     start: 1796415000000, end: 1796760600000, bonus: { all: 0.4 }, prestige: 150000, xp: 400000, desc: '+40% em toda a sua renda, para sempre' },
+  // Ano 29 (de 08/12 17h10 a 12/12 17h10, horário de Brasília)
+  { id: 'umanel', name: 'O Um Anel', sub: 'O anel da invisibilidade', icon: '💍', fx: '✨', tag: 'Lenda da Terra-média', cost: 3e16, needRebirth: true,
+    start: 1796760600000, end: 1797106200000, bonus: { all: 0.3 }, prestige: 80000, xp: 220000, desc: '+30% em toda a sua renda, para sempre' },
 ];
 export const EXCL = Object.fromEntries(EXCLUSIVES.map((x) => [x.id, x]));
 

@@ -440,7 +440,7 @@ export function avatarSVG(look, opts = {}) {
   const hb = hideBackHair ? '' : hairBack(L.hair, hair);
   const hf = hideFrontHair ? '' : hairFront(L.hair, hair);
   const strands = hf && L.hair !== 'careca' ? `<g clip-path="url(#${id}hf)" fill="none" stroke="${shade(hair, 1.35)}" stroke-width="1.6" stroke-linecap="round" opacity=".55"><path d="M62,70 Q80,52 104,50"/><path d="M78,74 Q96,58 122,56"/><path d="M110,58 Q132,62 146,80"/></g><g clip-path="url(#${id}hf)" fill="none" stroke="${shade(hair, 0.7)}" stroke-width="1.2" opacity=".5"><path d="M56,84 Q70,66 92,62"/><path d="M120,64 Q138,70 148,90"/></g>` : '';
-  return `<svg class="avatar" viewBox="0 2 200 280" width="${size * 200 / 280}" height="${size}" xmlns="http://www.w3.org/2000/svg">
+  return `<svg class="avatar${L.hand === 'umanel' ? ' invis' : ''}" viewBox="0 2 200 280" width="${size * 200 / 280}" height="${size}" xmlns="http://www.w3.org/2000/svg">
     <defs><clipPath id="${id}t"><path d="M62,150 Q62,142 72,141 L128,141 Q138,142 138,150 L133,192 Q131,200 132,206 Q132,214 122,214 L78,214 Q68,214 68,206 Q69,200 67,192 Z"/></clipPath>
       <linearGradient id="${id}v" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".68" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".26"/></linearGradient>
       <linearGradient id="${id}vv" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
@@ -506,6 +506,16 @@ export const HAND_ITEMS = {
     <path d="M144,195 Q144,189 150,189 L159,189 Q163,190 163,195 L163,207 Q162,212 157,212 L150,212 Q144,212 144,207 Z" fill="${skin}"/>
     <path d="M146,196 h14 M146,201 h14 M146,206 h13" stroke="${shade(skin, 0.72)}" stroke-width="1.2" stroke-linecap="round"/>
   </g>`; },
+  // Anel dourado no dedo, com brilho e inscrição élfica acesa
+  umanel: (skin, id) => `<g class="handitem">
+    <defs><radialGradient id="${id}rz"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffb300" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="148" cy="202" r="20" fill="url(#${id}rz)"><animate attributeName="opacity" values=".5;1;.5" dur="2.2s" repeatCount="indefinite"/></circle>
+    <path d="M136,196 Q136,190 142,190 L151,190 Q155,191 155,196 L155,206 Q154,211 149,211 L142,211 Q136,211 136,206 Z" fill="${skin}"/>
+    <path d="M138,197 h14 M138,201.5 h14 M138,206 h13" stroke="${shade(skin, 0.72)}" stroke-width="1.2" stroke-linecap="round"/>
+    <rect x="137" y="199" width="18" height="4.5" rx="2.2" fill="#f2c230" stroke="#a87a00" stroke-width=".8"/>
+    <path d="M139,201.2 h14" stroke="#ff7a1a" stroke-width=".8" stroke-dasharray="1.5 1"/>
+    <path d="M160,188 l2,-5 l2,5 l5,2 l-5,2 l-2,5 l-2,-5 l-5,-2 Z" fill="#fff6c9"><animate attributeName="opacity" values="0;1;0" dur="1.8s" repeatCount="indefinite"/></path>
+  </g>`,
   // Caderno preto segurado ao lado do corpo, com a capa virada para quem olha
   deathnote: (skin, id) => `<g class="handitem">
     <defs><radialGradient id="${id}dz"><stop offset="0" stop-color="#b46bff" stop-opacity=".55"/><stop offset="1" stop-color="#6a1bff" stop-opacity="0"/></radialGradient>
@@ -544,6 +554,15 @@ export const ferrariSVG = (cls = '') => `<svg class="${cls}" viewBox="0 0 220 90
 </svg>`;
 // ===== Arte dos itens exclusivos (para vitrines e cartões) =====
 export const EXCL_ART = {
+  umanel: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <defs><radialGradient id="xrz"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".8"/><stop offset="1" stop-color="#ff9a1a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="xrg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#f2c230"/><stop offset=".7" stop-color="#c48a00"/><stop offset="1" stop-color="#7a5200"/></linearGradient></defs>
+    <circle cx="50" cy="50" r="46" fill="url(#xrz)"/>
+    <ellipse cx="50" cy="54" rx="30" ry="22" fill="none" stroke="url(#xrg)" stroke-width="11"/>
+    <ellipse cx="50" cy="54" rx="30" ry="22" fill="none" stroke="#ff6a1a" stroke-width="1.4" stroke-dasharray="3 2.5" opacity=".9"><animate attributeName="opacity" values=".3;1;.3" dur="2s" repeatCount="indefinite"/></ellipse>
+    <path d="M26,46 Q50,30 74,46" stroke="#fff8d8" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/>
+    <path class="xzap" d="M80,22 l2,-6 l2,6 l6,2 l-6,2 l-2,6 l-2,-6 l-6,-2 Z" fill="#fff6c9"/><path class="xzap z2" d="M16,78 l1.5,-4 l1.5,4 l4,1.5 l-4,1.5 l-1.5,4 l-1.5,-4 l-4,-1.5 Z" fill="#fff6c9"/>
+  </svg>`,
   ferrari: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="xfz"><stop offset="0" stop-color="#ff6b5b" stop-opacity=".6"/><stop offset="1" stop-color="#d0101e" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#xfz)"/><g transform="translate(2 30) scale(.436)">${ferrariSVG().replace(/<\/?svg[^>]*>/g, '')}</g><path class="xzap" d="M18,24 l5,-8 l-1,6 l5,-1 l-6,9 Z" fill="#ffd23c"/><path class="xzap z2" d="M82,26 l-4,-8 l5,5 l2,-6 l1,10 Z" fill="#ffd23c"/></svg>`,
   samehada: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
     <defs><radialGradient id="xsz"><stop offset="0" stop-color="#7fe0ff" stop-opacity=".7"/><stop offset="1" stop-color="#2a8fe0" stop-opacity="0"/></radialGradient>
