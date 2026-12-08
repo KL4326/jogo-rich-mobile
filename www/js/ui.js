@@ -495,6 +495,16 @@ const handlers = {
   unbranch: (d) => confirmBox('Fechar uma filial? Você perde o investimento dela, mas para de pagar o aluguel. Útil em crise do setor.', () => { if (act(() => G.closeBranch(C.s, d.id))) { toast('🏚️ Filial fechada', 'ok'); keepScroll(render); } }),
   hand: (d) => { const on = !(C.s.look && C.s.look.hand === d.id); if (act(() => G.toggleHand(C.s, d.id))) { toast(on ? `${EXCL[d.id].icon} Agora seu personagem está segurando o <b>${esc(EXCL[d.id].name)}</b>!` : '🎒 Item guardado', on ? 'gold' : 'ok'); render(); } },
   buyexcl: (d, el) => { const x = EXCL[d.id]; confirmBox(`Comprar <b>${x.icon} ${esc(x.name)}</b> por <b>${money(x.cost)}</b>?<br>${esc(x.desc)} · +${fmt(x.prestige)} de prestígio · +${fmt(x.xp)} XP.<br><small>Pago só com dinheiro. Depois que o tempo acabar, ninguém mais consegue comprar.</small>`, () => { if (act(() => G.buyExclusive(C.s, d.id))) { closeModal(); confetti(); setTimeout(confetti, 500); toast(`${x.icon} <b>${esc(x.name)}</b> é seu! Item exclusivo!`, 'gold'); render(); } }); },
+  fixto: (d) => { ui.fixTo = d.u; keepScroll(render); },
+  fixgo: (d) => {
+    if (!ui.fixTo) return toast('⚠️ Escolha o jogador', 'err');
+    const name = (C.friends[ui.fixTo] || {}).name || '?';
+    const ops = { cash0: d.k !== 'props', props0: d.k !== 'cash' };
+    confirmBox(`Aplicar em <b>${esc(name)}</b>: ${[ops.cash0 ? 'zerar dinheiro e aplicações (fica com R$ 1.500)' : '', ops.props0 ? 'remover todos os imóveis' : ''].filter(Boolean).join(' e ')}?<br><small>Não tem como desfazer.</small>`, async () => {
+      const e = await C.adminFix(ui.fixTo, ops, 'Correção de bug nos imóveis'); if (e) return toast('⚠️ ' + e, 'err');
+      closeModal(); toast(`🛠️ Correção enviada para ${esc(name)}. Vale quando ele abrir o jogo.`, 'gold'); ui.fixTo = null; keepScroll(render);
+    });
+  },
   boostto: (d) => { ui.boostTo = d.u; keepScroll(render); },
   boostgo: async (d) => {
     if (!ui.boostTo) return toast('⚠️ Escolha o jogador', 'err');
@@ -774,6 +784,9 @@ function creatorTools() {
   return `<div class="box col crtools"><b>🧪 Ferramentas do Criador</b><small class="muted">Só aparece na sua conta. Você está fora da disputa do ranking.</small>
     <div class="quick">${amts.map(([v, n]) => `<button class="chipbtn" data-act="crcash" data-v="${v}">+ ${n}</button>`).join('')}</div>
     <div class="lrow"><input id="crval" type="number" inputmode="numeric" placeholder="Outro valor (R$)"><button class="btn sm" data-act="crcash">Adicionar</button></div>
+    <div class="crboost fix"><b>🛠️ Corrigir conta de um jogador</b><small class="muted">Para dinheiro vindo de bug. O ajuste é aplicado quando o jogador abrir o jogo.</small>
+      <div class="exfriends">${C.s.friends.map((u) => [u, C.friends[u]]).filter(([, p]) => p).map(([u, p]) => `<button class="exfr ${ui.fixTo === u ? 'on' : ''}" data-act="fixto" data-u="${u}">${avatarSVG(p.look, { size: 50 })}<b>${esc(p.name)}</b><small>${money(p.nw || 0)}</small></button>`).join('')}</div>
+      <div class="quick"><button class="chipbtn" data-act="fixgo" data-k="cash">🧹 Zerar dinheiro</button><button class="chipbtn" data-act="fixgo" data-k="props">🏚️ Remover imóveis</button><button class="chipbtn" data-act="fixgo" data-k="both">🧹🏚️ Os dois</button></div></div>
     <div class="crboost"><b>⚡ Liberar acelerador VIP</b><small class="muted">2x em toda a renda por ${G.BOOST.mins} min (cada um soma +${G.BOOST.mins} min). Para quem te pagou por Pix fora do jogo.</small>
       <div class="exfriends">${[['me', { name: 'Eu', look: C.s.look }], ...C.s.friends.map((u) => [u, C.friends[u]]).filter(([, p]) => p)].map(([u, p]) => `<button class="exfr ${ui.boostTo === u ? 'on' : ''}" data-act="boostto" data-u="${u}">${avatarSVG(p.look, { size: 50 })}<b>${esc(p.name)}</b></button>`).join('')}</div>
       <div class="quick">${[1, 2, 4].map((n) => `<button class="chipbtn" data-act="boostgo" data-n="${n}">⚡ ${n}x (${n * G.BOOST.mins} min)</button>`).join('')}</div></div>
@@ -2021,10 +2034,10 @@ function vImoveis() {
   const k = C.mk.sectorKnown('realestate');
   return `
   <div class="wallet"><div><small>🏘️ Preço dos imóveis</small><b class="${idx >= 1 ? 'up' : 'down'}">${pct(idx - 1)}</b></div><div class="right"><small>Setor</small><b class="${wxCls(k)}t">${WX[k]} ${WXN[k]}</b></div></div>
-  <p class="hint small">🏘️ Imóveis são o investimento <b>seguro</b>: o aluguel se paga em ~2h, <b>não cai com o clima dos setores</b> nem com eventos, e o imóvel valoriza (ou desvaloriza) junto com o mercado imobiliário.</p>
+  <p class="hint small">🏘️ Imóveis são o investimento <b>seguro</b> (cada unidade a mais do mesmo imóvel custa 15% mais caro): o aluguel se paga em ~2h, <b>não cai com o clima dos setores</b> nem com eventos, e o imóvel valoriza (ou desvaloriza) junto com o mercado imobiliário.</p>
   ${PROPERTIES.map((p) => {
     const n = s.props[p.id] || 0;
-    const cost = p.cost * idx;
+    const cost = G.propPrice(s, C.mk, p);
     return `<div class="biz"><span class="bico s-realestate">${p.icon}${n ? `<i class="lv">${n}</i>` : ''}</span><div class="grow"><b>${p.name}</b><span class="pill money">+${money(p.rent * G.levelMult(s))}/dia</span>${n ? `<button class="lnk" data-act="sellprop" data-id="${p.id}">vender 1</button>` : ''}</div>
     ${costBtn('buyprop', { id: p.id }, cost, '<em>Comprar</em>')}</div>`;
   }).join('')}`;

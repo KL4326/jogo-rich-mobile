@@ -641,9 +641,14 @@ export function redeem(s, kind, i, early = false) {
   return { got, lost: x.amt - got };
 }
 
+// Cada unidade a mais do mesmo imóvel custa 15% mais caro (como os negócios). Sem isso, imóveis de preço fixo e
+// retorno fixo cresciam sem limite (exploit de dinheiro infinito).
+export const PROP_GROWTH = 1.15;
+export const propPrice = (s, mk, p) => p.cost * mk.realEstateIndex() * Math.pow(PROP_GROWTH, s.props[p.id] || 0);
 export function buyProp(s, mk, id) {
   const p = PROPERTIES.find((x) => x.id === id);
-  const price = p.cost * mk.realEstateIndex();
+  const price = propPrice(s, mk, p);
+  if (!isFinite(price)) return 'Você já tem unidades demais desse imóvel';
   const e = spend(s, price); if (e) return e;
   s.props[id] = (s.props[id] || 0) + 1;
   addXP(s, 20);

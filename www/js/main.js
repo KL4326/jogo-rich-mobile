@@ -540,6 +540,11 @@ function loanNotice(id, d) {
 }
 // ===== Loja de Apps =====
 // salva na nuvem na hora (operações com dinheiro não podem se perder se o jogador trocar de aparelho)
+ctx.adminFix = async (uid, ops, why) => {
+  if (ctx.uid !== G.CREATOR) return 'Só o Criador pode fazer isso';
+  try { await Cloud.withTimeout(Cloud.sendPix(ctx.uid, ctx.s.name, uid, 1, String(why || 'Correção').slice(0, 50), { kind: 'admin', ...ops }), 10000); } catch (e) { return 'Não foi possível enviar agora'; }
+  return null;
+};
 ctx.grantBoost = async (uid, n) => {
   if (ctx.uid !== G.CREATOR) return 'Só o Criador pode liberar aceleradores';
   if (uid === ctx.uid) { G.addBoost(ctx.s, n); afterAction(); UI.render(); return null; }
@@ -666,6 +671,19 @@ async function claimOne(id) {
         UI.toast(`📣 OPA: <b>${esc(t.fromName)}</b> recomprou suas ações! +${money(t.amount)}`, 'gold');
         notify('📣', `<b>${esc(t.fromName)}</b> fez uma OPA e recomprou suas ações (${esc(t.desc || '')}): <b class="up">+${money(t.amount)}</b>.`);
         afterAction(); UI.render(); pushCloud().catch(() => {});
+        pendingPix.delete(id);
+        return;
+      }
+      if (t.kind === 'admin') {
+        // 🛠️ correção feita pelo Criador (ex.: dinheiro de bug)
+        if (t.from === G.CREATOR) {
+          const s = ctx.s;
+          if (t.cash0) { s.cash = 1500; s.poup = 0; s.cdb = []; s.tes = []; }
+          if (t.props0) s.props = {};
+          notify('🛠️', `O Criador do jogo corrigiu sua conta: ${[t.cash0 ? 'dinheiro e aplicações zerados' : '', t.props0 ? 'imóveis removidos' : ''].filter(Boolean).join(' e ')}${t.desc ? ` (${esc(t.desc)})` : ''}.`);
+          UI.toast('🛠️ Sua conta foi ajustada pelo Criador do jogo.', 'err');
+          afterAction(); UI.render(); ctx.saveNow();
+        }
         pendingPix.delete(id);
         return;
       }
