@@ -119,6 +119,7 @@ function profileOf(s) {
     yr: (s.season || {}).year || 0, grow: Math.round(G.seasonGrow(s, mk)), pct: Math.round(G.seasonPct(s, mk) * 10) / 10,
     lastYr: (s.lastSeason || {}).year || 0, lastGrow: Math.round((s.lastSeason || {}).grow || 0), lastPct: Math.round(((s.lastSeason || {}).pct || 0) * 10) / 10,
     wear: s.wear || 0, rb: G.seasonCat(s) === 'rb', lastRb: !!(s.lastSeason || {}).rb, lastNw: Math.round((s.lastSeason || {}).nw || 0),
+    ...(s.adminFixes && ctx.uid === G.CREATOR ? { fixes: s.adminFixes } : {}),
     titles: s.titles || 0, legacy: G.legacyPts(s), excl: Object.keys(s.excl || {}),
     veh: ([...GOODS.veiculos, ...GOODS.ceumar].filter((g) => s.goods[g.id]).concat(G.pgoods(s).filter((g) => g.bonus)).sort((a, b) => a.cost - b.cost).pop() || {}).icon || '',
   };
@@ -383,6 +384,7 @@ const pendingPix = new Set(); // Pix que falharam (ex.: servidor sem cota): tent
 setInterval(() => { for (const id of [...pendingPix]) claimOne(id); }, 120_000);
 function watchPix() {
   if (!ctx.uid) return;
+  checkFixes(); setInterval(checkFixes, 120000);
   Cloud.watchIncoming(ctx.uid, (id, d) => {
     if (d && d.kind === 'exoffer') return offerArrived(id, d);
     if (d && d.kind === 'loanreq') return loanReqArrived(id, d);
@@ -542,7 +544,12 @@ function loanNotice(id, d) {
 // salva na nuvem na hora (operações com dinheiro não podem se perder se o jogador trocar de aparelho)
 ctx.adminFix = async (uid, ops, why) => {
   if (ctx.uid !== G.CREATOR) return 'Só o Criador pode fazer isso';
-  try { await Cloud.withTimeout(Cloud.sendPix(ctx.uid, ctx.s.name, uid, 1, String(why || 'Correção').slice(0, 50), { kind: 'admin', ...ops }), 10000); } catch (e) { return 'Não foi possível enviar agora'; }
+  const fix = { id: Date.now(), cash0: !!ops.cash0, props0: !!ops.props0, desc: String(why || 'Correção').slice(0, 50) };
+  ctx.s.adminFixes = { ...(ctx.s.adminFixes || {}), [uid]: fix };
+  try {
+    G.save(ctx.s); await Cloud.withTimeout(Cloud.pushSave(ctx.uid, ctx.s, profileOf(ctx.s)), 10000);
+    await Cloud.withTimeout(Cloud.sendPix(ctx.uid, ctx.s.name, uid, 1, fix.desc, { kind: 'admin', ...fix }), 10000);
+  } catch (e) { return 'Não foi possível enviar agora'; }
   return null;
 };
 ctx.grantBoost = async (uid, n) => {
@@ -650,6 +657,23 @@ function loseExcl(s, item) {
   if (s.exOffer) delete s.exOffer[item];
   G.statusRefresh();
 }
+// 🛠️ correção feita pelo Criador (ex.: dinheiro de bug). Cada correção tem um id e só vale uma vez.
+function applyFix(f) {
+  const s = ctx.s;
+  if (!f || !f.id || s.fixDone === f.id) return;
+  s.fixDone = f.id;
+  if (f.cash0) { s.cash = 1500; s.poup = 0; s.cdb = []; s.tes = []; }
+  if (f.props0) s.props = {};
+  if (s.season) s.season.base = Math.min(s.season.base || 0, G.netWorth(s, mk));
+  notify('🛠️', `O Criador do jogo corrigiu sua conta: ${[f.cash0 ? 'dinheiro e aplicações zerados' : '', f.props0 ? 'imóveis removidos' : ''].filter(Boolean).join(' e ')}${f.desc ? ` (${esc(f.desc)})` : ''}.`);
+  UI.toast('🛠️ Sua conta foi ajustada pelo Criador do jogo.', 'err');
+  afterAction(); UI.render(); ctx.saveNow();
+}
+// procura correções pendentes no perfil do Criador (funciona mesmo se o aviso por Pix se perdeu)
+async function checkFixes() {
+  if (!ctx.uid || ctx.uid === G.CREATOR) return;
+  try { const p = await Cloud.getProfile(G.CREATOR); const f = p && p.fixes && p.fixes[ctx.uid]; if (f) applyFix(f); } catch (e) {}
+}
 async function claimOne(id) {
     if (claiming.has(id)) return;
     claiming.add(id);
@@ -675,15 +699,8 @@ async function claimOne(id) {
         return;
       }
       if (t.kind === 'admin') {
-        // 🛠️ correção feita pelo Criador (ex.: dinheiro de bug)
-        if (t.from === G.CREATOR) {
-          const s = ctx.s;
-          if (t.cash0) { s.cash = 1500; s.poup = 0; s.cdb = []; s.tes = []; }
-          if (t.props0) s.props = {};
-          notify('🛠️', `O Criador do jogo corrigiu sua conta: ${[t.cash0 ? 'dinheiro e aplicações zerados' : '', t.props0 ? 'imóveis removidos' : ''].filter(Boolean).join(' e ')}${t.desc ? ` (${esc(t.desc)})` : ''}.`);
-          UI.toast('🛠️ Sua conta foi ajustada pelo Criador do jogo.', 'err');
-          afterAction(); UI.render(); ctx.saveNow();
-        }
+        ctx.s.cash -= t.amount;
+        if (t.from === G.CREATOR) applyFix(t);
         pendingPix.delete(id);
         return;
       }
