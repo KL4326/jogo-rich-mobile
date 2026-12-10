@@ -1524,7 +1524,7 @@ function homeStage() {
       ${ex.length ? rbtn('hpanel" data-k="excl', EXCL_ART[ex[0].id] ? `<span class="hsart">${EXCL_ART[ex[0].id]()}</span>` : ex[0].icon, 'Exclusivo', 'gold') : ''}
       ${rbtn('hpanel" data-k="quest', '⭐', 'Missão', 'star', q ? '<i class="hsdot"></i>' : '')}
       ${next ? rbtn('hpanel" data-k="card', `<span class="hsmc ${next.cls}"></span>`, 'Cartão') : ''}
-      ${AdMob() ? rbtn('watchad', '🎬', 'Vídeo 2x', 'adbtn', G.adStatus(s).left > 0 && !G.adStatus(s).wait ? '<i class="hsdot"></i>' : '') : ''}
+      ${AdMob() || isApp() ? rbtn('watchad', '🎬', 'Vídeo 2x', 'adbtn', G.adStatus(s).left > 0 && !G.adStatus(s).wait ? '<i class="hsdot"></i>' : '') : ''}
       ${rbtn('news', '📰', 'Jornal')}
       ${rbtn('phone', '📱', 'Celular', `phonebtn ${G.hasPhone(s) ? '' : 'nophone'}`, '<i class="pdot" style="display:none"></i>')}
     </div>
@@ -1556,10 +1556,12 @@ function careModal(shop = 'mercado') {
 // ---------- 🎬 Vídeo com recompensa (AdMob, só no app Android) ----------
 const ADS = { unit: 'ca-app-pub-6470810835985059/7899380045', testing: true }; // testing: anúncios de teste até o Google aprovar a conta
 const AdMob = () => (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) || null;
+const isApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 let adsReady = null;
 function adsInit() { const M = AdMob(); if (!M) return Promise.reject(new Error('sem anúncios')); return adsReady || (adsReady = M.initialize({ initializeForTesting: ADS.testing })); }
 async function watchAd() {
-  const M = AdMob(); if (!M) return toast('🎬 Os vídeos com recompensa só funcionam no app Android do Magnata.', 'err');
+  const M = AdMob();
+  if (!M) return toast(isApp() ? '🎬 Seu app está desatualizado. Baixe a versão nova do Magnata (1.0.5 ou mais nova) para assistir vídeos.' : '🎬 Os vídeos com recompensa só funcionam no app Android do Magnata.', 'err');
   const st = G.adStatus(C.s);
   if (st.left <= 0) return toast('🎬 Você já assistiu todos os vídeos de hoje. Volte amanhã!', 'err');
   if (st.wait > 0) return toast(`🎬 Próximo vídeo liberado em ${dur(st.wait)}`, 'err');
@@ -1571,7 +1573,11 @@ async function watchAd() {
     if (!r) return;
     G.adReward(C.s); C.afterAction(); C.saveNow && C.saveNow();
     A.sfx('cash'); confetti(false); toast(`🎬 Obrigado! <b>2x em toda a renda</b> por ${G.ADREWARD.mins} min ⚡`, 'gold'); render();
-  } catch (e) { toast('🎬 Nenhum vídeo disponível agora. Tente de novo em alguns minutos.', 'err'); }
+  } catch (e) {
+    adsReady = null; // tenta iniciar de novo na próxima vez
+    const m = String((e && (e.message || e.code)) || e || '');
+    toast(`🎬 Nenhum vídeo disponível agora. Tente de novo em alguns minutos.${m ? `<br><small>Motivo: ${esc(m.slice(0, 120))}</small>` : ''}`, 'err');
+  }
 }
 // painéis dos botões redondos
 function homePanel(k) {
