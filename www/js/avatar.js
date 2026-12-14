@@ -473,9 +473,42 @@ export function avatarSVG(look, opts = {}) {
   </svg>`;
 }
 
+// ===== Karambit arco-íris (desenho em caixa 100x100, reaproveitado na mão e na vitrine) =====
+const KR = {
+  ring: 'M63,16 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 Z M66.5,16 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0 Z',
+  blade: 'M47,59 L64,63 Q67,84 45,93 Q28,99 5,98 Q25,92 35,82 Q45,72 47,59 Z',
+  handle: 'M62,22 L77,25 Q76,40 67,55 L62,63 L47,58 Q50,51 49,47 q-4,-3 0,-6 q2,-3 2,-6 q-4,-3 0,-6 q2,-3 2,-6 Q55,26 62,22 Z',
+};
+export function karambitG(id, glow = true) {
+  return `<defs>
+    <linearGradient id="${id}kb" gradientUnits="userSpaceOnUse" x1="64" y1="60" x2="8" y2="99"><stop offset="0" stop-color="#4dffb0"/><stop offset=".14" stop-color="#34e0ff"/><stop offset=".32" stop-color="#ff4fd8"/><stop offset=".5" stop-color="#d54dff"/><stop offset=".68" stop-color="#3a7bff"/><stop offset=".84" stop-color="#34e0ff"/><stop offset="1" stop-color="#ffd23c"/></linearGradient>
+    <linearGradient id="${id}ke" gradientUnits="userSpaceOnUse" x1="47" y1="60" x2="6" y2="98"><stop offset="0" stop-color="#ffd23c"/><stop offset=".3" stop-color="#4dffb0"/><stop offset=".6" stop-color="#ff4fd8"/><stop offset="1" stop-color="#34e0ff"/></linearGradient>
+    <linearGradient id="${id}kr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34e0ff"/><stop offset=".35" stop-color="#3a7bff"/><stop offset=".65" stop-color="#ff4fd8"/><stop offset="1" stop-color="#ffd23c"/></linearGradient>
+    <linearGradient id="${id}ks" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="${id}kz"><stop offset="0" stop-color="#ff8af0" stop-opacity=".55"/><stop offset=".5" stop-color="#6ab8ff" stop-opacity=".3"/><stop offset="1" stop-color="#4dffb0" stop-opacity="0"/></radialGradient>
+    <clipPath id="${id}kc"><path d="${KR.blade}"/><path d="${KR.ring}" clip-rule="evenodd"/></clipPath></defs>
+  ${glow ? `<circle cx="40" cy="62" r="42" fill="url(#${id}kz)"><animate attributeName="opacity" values=".55;1;.55" dur="2.4s" repeatCount="indefinite"/></circle>` : ''}
+  <path d="${KR.ring}" fill="url(#${id}kr)" fill-rule="evenodd" stroke="#2a2a40" stroke-width=".8"/>
+  <path d="${KR.blade}" fill="url(#${id}kb)" stroke="#3a2a60" stroke-width=".8"/>
+  <path d="M8,97.5 Q25,92 35,82 Q44,73 47,61" stroke="url(#${id}ke)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <path d="M61,67 Q60,84 40,91" stroke="#ffffffb0" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+  <g clip-path="url(#${id}kc)"><g><rect x="-14" y="-10" width="14" height="130" fill="url(#${id}ks)" transform="rotate(28 0 50)"/>
+    <animateTransform attributeName="transform" type="translate" values="-20 0;125 0;125 0" keyTimes="0;.35;1" dur="3.2s" repeatCount="indefinite"/></g></g>
+  <path d="${KR.handle}" fill="#16161b" stroke="#000" stroke-width="1"/>
+  <path d="M66,30 l7,1.5 M65,36 l7,1.5 M63,42 l7,1.5 M61,48 l6,1.5" stroke="#3a3a46" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M47,58 L62,63 L60,67 L46,62 Z" fill="#26262e" stroke="#000" stroke-width=".8"/>
+  <path d="M58,26 Q54,36 53,44" stroke="#ffffff22" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+}
+
 // ===== Itens exclusivos que o personagem segura na mão =====
 // Mão direita do boneco (lado direito de quem olha) fica em (143, ~199) no desenho final.
 export const HAND_ITEMS = {
+  // Karambit arco-íris: dedo no anel, lâmina curvada para fora
+  karambit: (skin, id) => `<g class="handitem">
+    <g transform="translate(193 169) scale(-.75 .75)">${karambitG(id + 'h')}</g>
+    <path d="M136,196 Q136,190 142,190 L151,190 Q155,191 155,196 L155,206 Q154,211 149,211 L142,211 Q136,211 136,206 Z" fill="${skin}"/>
+    <path d="M138,197 h14 M138,201.5 h14 M138,206 h13" stroke="${shade(skin, 0.72)}" stroke-width="1.2" stroke-linecap="round"/>
+  </g>`,
   // Martelo do deus do trovão: cabo de couro, cabeça de metal com runas e faíscas
   mjolnir: (skin, id) => `<g class="handitem">
     <defs><linearGradient id="${id}mj" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9edf3"/><stop offset=".5" stop-color="#9aa3b2"/><stop offset="1" stop-color="#5d6472"/></linearGradient>
@@ -554,6 +587,9 @@ export const ferrariSVG = (cls = '') => `<svg class="${cls}" viewBox="0 0 220 90
 </svg>`;
 // ===== Arte dos itens exclusivos (para vitrines e cartões) =====
 export const EXCL_ART = {
+  karambit: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${karambitG('xk')}
+    <path class="xzap" d="M84,40 l2,-6 l2,6 l6,2 l-6,2 l-2,6 l-2,-6 l-6,-2 Z" fill="#fff"/><path class="xzap z2" d="M14,60 l1.5,-4 l1.5,4 l4,1.5 l-4,1.5 l-1.5,4 l-1.5,-4 l-4,-1.5 Z" fill="#ffe6ff"/>
+  </svg>`,
   umanel: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
     <defs><radialGradient id="xrz"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".8"/><stop offset="1" stop-color="#ff9a1a" stop-opacity="0"/></radialGradient>
       <linearGradient id="xrg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#f2c230"/><stop offset=".7" stop-color="#c48a00"/><stop offset="1" stop-color="#7a5200"/></linearGradient></defs>

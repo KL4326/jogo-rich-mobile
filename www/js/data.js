@@ -562,6 +562,9 @@ export const EXCLUSIVES = [
   // Ano 29 (de 08/12 17h10 a 12/12 17h10, horário de Brasília)
   { id: 'umanel', name: 'Anel do Poder', sub: 'O anel da invisibilidade', icon: '💍', fx: '✨', tag: 'Lenda da Terra-média', cost: 3e16, needRebirth: true,
     start: 1796760600000, end: 1797106200000, bonus: { all: 0.3 }, prestige: 80000, xp: 220000, desc: '+30% em toda a sua renda, para sempre' },
+  // Ano 30 (de 12/12 17h10 a 16/12 17h10, horário de Brasília)
+  { id: 'karambit', name: 'Karambit Arco-Íris', sub: 'Lâmina curva com brilho furta-cor', icon: '🔪', fx: '🌈', tag: 'Lenda das lâminas', cost: 1e18, needRebirth: true,
+    start: 1797106200000, end: 1797451800000, bonus: { all: 0.35 }, prestige: 120000, xp: 300000, desc: '+35% em toda a sua renda, para sempre' },
 ];
 export const EXCL = Object.fromEntries(EXCLUSIVES.map((x) => [x.id, x]));
 
