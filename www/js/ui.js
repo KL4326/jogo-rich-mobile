@@ -6,7 +6,7 @@ import {
   DAY_MS, SECTORS, SECTOR, STOCKS, CRYPTOS, ASSETS, BUSINESSES, COURSES, JOBS, PROPERTIES, GOODS, CARDS, UNLOCKS, TRADE_FEE, LOAN_RATE, LEVEL_BONUS, RENT_NO_HOME,
 } from './data.js';
 import * as G from './game.js';
-import { avatarSVG, HAND_ITEMS, EXCL_ART, ferrariSVG, defaultLook, LEGENDS, LEGEND, LEGEND_COST, SKINS, HAIR_COLORS, EYE_COLORS, HAIRS, BEARDS, CLOTHES, SLOTS, SETS, CLOTH } from './avatar.js';
+import { avatarSVG, HAND_ITEMS, EXCL_ART, ferrariSVG, VEHICLE_SVG, defaultLook, LEGENDS, LEGEND, LEGEND_COST, SKINS, HAIR_COLORS, EYE_COLORS, HAIRS, BEARDS, CLOTHES, SLOTS, SETS, CLOTH } from './avatar.js';
 import { townSVG, streetView } from './town.js';
 import { homeSVG, homeKey } from './homes.js';
 import * as A from './audio.js';
@@ -321,7 +321,11 @@ const handlers = {
   help: () => openHelp(),
   event: (d, el) => { if (d.yes === '1') burst(el); if (modalOpen()) closeModal(); C.answerEvent(d.yes === '1'); },
   hpanel: (d) => homePanel(d.k),
-  carshow: () => { C.s.showFerrari = C.s.showFerrari === false; C.afterAction(); toast(C.s.showFerrari ? '🏎️ Ferrari estacionada na frente de casa!' : '🅿️ Ferrari guardada na garagem', 'ok'); keepScroll(render); },
+  carshow: (d) => {
+    const x = EXCL[d.id] || EXCL.ferrari; const on = !isParked(C.s, x);
+    C.s.parked = on ? x.id : 'none'; C.s.showFerrari = on;
+    C.afterAction(); toast(on ? `${x.icon} ${esc(x.name)} estacionada na frente de casa!` : `🅿️ ${esc(x.name)} guardada na garagem`, 'ok'); keepScroll(render);
+  },
   watchad: () => watchAd(),
   openstore: () => (G.hasPhone(C.s) ? import('./phone.js').then((m) => { C.phone = m; m.open(C, 'loja'); }) : handlers.phone()),
   care: (d) => careModal(d.shop || 'mercado'),
@@ -1504,7 +1508,7 @@ function homeStage() {
     <div class="hshills">${hillsArt(per)}</div>
     <div class="hsground"><i class="hspath"></i><i class="gflow f1"></i><i class="gflow f2"></i><i class="gflow f3"></i></div>
     <div class="hshouse" data-act="tab" data-tab="bens" data-sub="moradia">${trip ? `<div class="hstrip">${trip.icon}</div>` : homeArt(home)}</div>
-    ${(s.excl || {}).ferrari && !trip && s.showFerrari !== false ? `<span class="hscar hsferrari" data-act="tab" data-tab="bens">${ferrariSVG()}</span>` : veh && !trip ? `<span class="hscar" data-act="tab" data-tab="bens" data-sub="veiculos" style="filter:hue-rotate(${veh.hue || 0}deg) drop-shadow(0 8px 6px #0004)">${veh.icon}</span>` : ''}
+    ${parkedExcl(s) && !trip ? `<span class="hscar hsferrari hs-${parkedExcl(s).id}" data-act="tab" data-tab="bens">${VEHICLE_SVG[parkedExcl(s).id]()}</span>` : veh && !trip ? `<span class="hscar" data-act="tab" data-tab="bens" data-sub="veiculos" style="filter:hue-rotate(${veh.hue || 0}deg) drop-shadow(0 8px 6px #0004)">${veh.icon}</span>` : ''}
     <div class="hscast ${showPartner ? 'duo' : ''}">
       ${showPartner ? `<div class="partner" data-act="tab" data-tab="vida" data-sub="amor"><span class="heart">${L.stage >= 4 ? '💞' : '❤️'}</span>${avatarSVG(L.partner.look, { size: 250 })}</div>` : ''}
       <div class="me" data-act="tab" data-tab="vida" data-sub="visual">${avatarSVG(s.look, { size: 290 })}</div>
@@ -1579,6 +1583,13 @@ async function watchAd() {
     toast(`🎬 Nenhum vídeo disponível agora. Tente de novo em alguns minutos.${m ? `<br><small>Motivo: ${esc(m.slice(0, 120))}</small>` : ''}`, 'err');
   }
 }
+// veículo exclusivo estacionado na frente de casa (s.parked = id, 'none' = todos na garagem)
+function parkedExcl(s) {
+  const own = EXCLUSIVES.filter((x) => x.car && (s.excl || {})[x.id] && VEHICLE_SVG[x.id]);
+  if (!own.length || s.parked === 'none' || (s.parked === undefined && s.showFerrari === false)) return null;
+  return own.find((x) => x.id === s.parked) || own[own.length - 1];
+}
+const isParked = (s, x) => (parkedExcl(s) || {}).id === x.id;
 // painéis dos botões redondos
 function homePanel(k) {
   const s = C.s;
@@ -1605,7 +1616,7 @@ function exclusiveCards(full = false) {
       <div class="grow"><small>${esc(x.tag)}</small><b>${esc(x.name)}</b><em>${esc(x.sub)}</em>
         <div class="exclperks"><span>💰 ${esc(x.desc)}</span><span>✨ +${fmt(x.prestige)} prestígio</span><span>⭐ +${fmt(x.xp)} XP</span></div></div></div>
       <div class="exclfoot"><div><small>Acaba em</small><b data-live="exclt:${x.id}"></b></div>
-        ${own && x.car ? `<button class="btn ${s.showFerrari === false ? '' : 'ghost'}" data-act="carshow">${s.showFerrari === false ? '🏎️ Estacionar em casa' : '🅿️ Guardar na garagem'}</button>` : own ? `<button class="btn ${s.look && s.look.hand === x.id ? 'ghost' : ''}" data-act="hand" data-id="${x.id}">${s.look && s.look.hand === x.id ? '🎒 Guardar' : `${x.icon} Segurar na mão`}</button>` : G.exclEligible(s, x) ? `<button class="btn gold" data-act="buyexcl" data-id="${x.id}" data-cost="${x.cost}"><em>Comprar</em><span>${money(x.cost)}</span></button>` : `<button class="btn ghost exlock" data-act="season"><em>🔒 Só para quem renasceu</em><span>${money(x.cost)}</span></button>`}</div>
+        ${own && x.car ? `<button class="btn ${isParked(s, x) ? 'ghost' : ''}" data-act="carshow" data-id="${x.id}">${isParked(s, x) ? '🅿️ Guardar na garagem' : `${x.icon} Estacionar em casa`}</button>` : own ? `<button class="btn ${s.look && s.look.hand === x.id ? 'ghost' : ''}" data-act="hand" data-id="${x.id}">${s.look && s.look.hand === x.id ? '🎒 Guardar' : `${x.icon} Segurar na mão`}</button>` : G.exclEligible(s, x) ? `<button class="btn gold" data-act="buyexcl" data-id="${x.id}" data-cost="${x.cost}"><em>Comprar</em><span>${money(x.cost)}</span></button>` : `<button class="btn ghost exlock" data-act="season"><em>🔒 Só para quem renasceu</em><span>${money(x.cost)}</span></button>`}</div>
       ${x.needRebirth && !own ? `<div class="exclcond">🔁 <b>Condição:</b> ter <b>renascido nesta temporada</b>. ${G.exclEligible(s, x) ? '✅ Você cumpre!' : 'Toque para ver o renascimento.'}</div>` : ''}</div>`;
   }).join('');
 }
@@ -2132,7 +2143,7 @@ function offersCard() {
 }
 function exStripOf(s) {
   const ex = G.exclOwned(s);
-  return ex.length ? `<div class="myexcl"><div class="myexhead">💎 Seus exclusivos <small>· valem ${money(G.exclValue(s))} (fora do patrimônio)</small></div>${ex.map((x) => { const holding = s.look && s.look.hand === x.id; return `<div class="myexitem${holding ? ' holding' : ''}"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div class="grow"><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${x.car ? (s.showFerrari === false ? '🅿️ Na garagem' : '🏠 Na frente de casa') : holding ? '✋ Na mão do personagem' : '🎒 Guardado'}</em></div><div class="myexbtns">${x.car ? `<button class="btn sm ${s.showFerrari === false ? 'gold' : 'ghost'}" data-act="carshow">${s.showFerrari === false ? '🏎️ Estacionar' : '🅿️ Garagem'}</button>` : ''}${HAND_ITEMS[x.id] ? `<button class="btn sm ${holding ? 'ghost' : 'gold'}" data-act="hand" data-id="${x.id}">${holding ? '🎒 Guardar' : '✋ Segurar'}</button>` : ''}${exOfferBtn(x)}</div></div>`; }).join('')}</div>` : '';
+  return ex.length ? `<div class="myexcl"><div class="myexhead">💎 Seus exclusivos <small>· valem ${money(G.exclValue(s))} (fora do patrimônio)</small></div>${ex.map((x) => { const holding = s.look && s.look.hand === x.id; return `<div class="myexitem${holding ? ' holding' : ''}"><div class="myexart">${EXCL_ART[x.id] ? EXCL_ART[x.id]() : `<span>${x.icon}</span>`}</div><div class="grow"><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${x.car ? (isParked(s, x) ? '🏠 Na frente de casa' : '🅿️ Na garagem') : holding ? '✋ Na mão do personagem' : '🎒 Guardado'}</em></div><div class="myexbtns">${x.car ? `<button class="btn sm ${isParked(s, x) ? 'ghost' : 'gold'}" data-act="carshow" data-id="${x.id}">${isParked(s, x) ? '🅿️ Garagem' : `${x.icon} Estacionar`}</button>` : ''}${HAND_ITEMS[x.id] ? `<button class="btn sm ${holding ? 'ghost' : 'gold'}" data-act="hand" data-id="${x.id}">${holding ? '🎒 Guardar' : '✋ Segurar'}</button>` : ''}${exOfferBtn(x)}</div></div>`; }).join('')}</div>` : '';
 }
 function vBens() {
   const s = C.s;

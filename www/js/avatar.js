@@ -585,8 +585,41 @@ export const ferrariSVG = (cls = '') => `<svg class="${cls}" viewBox="0 0 220 90
   <g transform="translate(52 66)"><circle r="17" fill="url(#frw)"/><circle r="6" fill="#d0101e"/><path d="M0,-14 L0,14 M-14,0 L14,0 M-10,-10 L10,10 M10,-10 L-10,10" stroke="#c9ccd2" stroke-width="2"/></g>
   <g transform="translate(170 66)"><circle r="17" fill="url(#frw)"/><circle r="6" fill="#d0101e"/><path d="M0,-14 L0,14 M-14,0 L14,0 M-10,-10 L10,10 M10,-10 L-10,10" stroke="#c9ccd2" stroke-width="2"/></g>
 </svg>`;
+// Moto hiper esportiva (vista lateral, frente para a direita): carenagem preta de carbono, tanque cromado, quadro treliça verde
+export const h2rSVG = (cls = '', id = 'h2') => `<svg class="${cls}" viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#c9d2dc"/><stop offset=".6" stop-color="#6d7783"/><stop offset="1" stop-color="#e7edf3"/></linearGradient>
+    <linearGradient id="${id}c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3d44"/><stop offset=".5" stop-color="#15171b"/><stop offset="1" stop-color="#050506"/></linearGradient>
+    <pattern id="${id}k" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#16181c"/><rect width="2" height="2" fill="#23262c"/><rect x="2" y="2" width="2" height="2" fill="#23262c"/></pattern>
+    <radialGradient id="${id}d"><stop offset="0" stop-color="#eef2f6"/><stop offset=".7" stop-color="#9aa3ad"/><stop offset="1" stop-color="#5b636d"/></radialGradient></defs>
+  <ellipse cx="102" cy="111" rx="92" ry="5" fill="#0005"/>
+  ${[[44, 88], [158, 88]].map(([x, y], i) => `<g transform="translate(${x} ${y})">
+    <circle r="22" fill="#0b0b0d"/><circle r="17.5" fill="#1c1e22"/><circle r="16" fill="none" stroke="#6fe01f" stroke-width="1.6"/>
+    ${i ? `<circle r="11" fill="url(#${id}d)" stroke="#5b636d" stroke-width=".8"/>${[0, 60, 120, 180, 240, 300].map((a) => `<circle cx="${(8 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(8 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="1.1" fill="#5b636d"/>`).join('')}` : ''}
+    ${[0, 72, 144, 216, 288].map((a) => `<path d="M0,0 L${(15 * Math.cos(a * Math.PI / 180)).toFixed(1)},${(15 * Math.sin(a * Math.PI / 180)).toFixed(1)}" stroke="#2c2f35" stroke-width="3.2" stroke-linecap="round"/>`).join('')}
+    <circle r="3.5" fill="#9aa3ad"/>${i ? '<rect x="3" y="-12" width="8" height="6" rx="2" fill="#b80c18"/>' : ''}</g>`).join('')}
+  <path d="M44,88 L92,76 L96,84 L48,94 Z" fill="#2a2d33" stroke="#000" stroke-width="1"/>
+  <path d="M146,46 L160,88" stroke="#c9a227" stroke-width="5.5" stroke-linecap="round"/><path d="M144,46 L158,86" stroke="#e8d27a" stroke-width="1.5"/>
+  <path d="M86,58 L124,56 L120,90 L90,92 Z" fill="#2a2d33" stroke="#000" stroke-width="1"/>
+  <path d="M90,66 h30 M90,74 h30 M90,82 h29" stroke="#3d4148" stroke-width="2"/>
+  <path d="M84,54 L96,78 L106,54 L116,76 L126,56 M84,54 L126,54" stroke="#6fe01f" stroke-width="3" fill="none" stroke-linejoin="round"/>
+  <circle cx="108" cy="66" r="7" fill="url(#${id}t)" stroke="#4a525c" stroke-width="1"/><circle cx="108" cy="66" r="2.6" fill="#2a2d33"/>
+  <path d="M66,82 L96,90 L94,96 L64,88 Z" fill="url(#${id}t)" stroke="#4a525c" stroke-width=".8"/><ellipse cx="65" cy="85" rx="2" ry="3.4" fill="#222"/>
+  <path d="M20,44 L40,42 Q60,44 80,48 L86,56 L58,60 Q36,56 20,44 Z" fill="url(#${id}k)" stroke="#000" stroke-width="1.2"/>
+  <path d="M26,46 Q52,48 80,52" stroke="#6fe01f" stroke-width="1.6" fill="none"/>
+  <path d="M58,48 Q70,42 86,44 L88,50 L62,52 Z" fill="#101114" stroke="#000"/>
+  <path d="M84,44 Q96,32 120,34 Q132,36 136,44 L130,54 L86,54 Z" fill="url(#${id}t)" stroke="#4a525c" stroke-width="1.2"/>
+  <path d="M92,40 Q106,34 124,37" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".9"/>
+  <path d="M128,40 Q148,32 166,44 Q178,52 186,60 L170,64 Q156,66 148,70 L140,86 Q126,92 112,90 L116,74 L128,60 Z" fill="url(#${id}c)" stroke="#000" stroke-width="1.2"/>
+  <path d="M130,40 Q138,27 151,30 L157,39 Q145,37 134,43 Z" fill="#2b3a55" stroke="#000" stroke-width="1" opacity=".92"/>
+  <path d="M172,58 L186,60 L172,62.5 Z" fill="#cfe9ff"/>
+  <path d="M148,52 L166,50 L161,56 Z M146,59 L162,57 L158,63 Z" fill="#0a0a0c" stroke="#4a4d55" stroke-width=".8"/>
+  <path d="M134,46 Q156,44 178,56" stroke="#6fe01f" stroke-width="1.8" fill="none"/>
+  <path d="M120,86 Q132,80 138,72" stroke="#6fe01f" stroke-width="1.4" fill="none" opacity=".8"/>
+</svg>`;
+export const VEHICLE_SVG = { ferrari: () => ferrariSVG(), h2r: () => h2rSVG() };
 // ===== Arte dos itens exclusivos (para vitrines e cartões) =====
 export const EXCL_ART = {
+  h2r: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="xhz"><stop offset="0" stop-color="#9dff5c" stop-opacity=".6"/><stop offset="1" stop-color="#3fae00" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#xhz)"/><g transform="translate(2 24) scale(.48)">${h2rSVG('', 'xh').replace(/<\/?svg[^>]*>/g, '')}</g><path class="xzap" d="M14,26 l5,-8 l-1,6 l5,-1 l-6,9 Z" fill="#9dff5c"/><path class="xzap z2" d="M84,24 l-4,-8 l5,5 l2,-6 l1,10 Z" fill="#9dff5c"/></svg>`,
   karambit: () => `<svg class="exclart" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${karambitG('xk')}
     <path class="xzap" d="M84,40 l2,-6 l2,6 l6,2 l-6,2 l-2,6 l-2,-6 l-6,-2 Z" fill="#fff"/><path class="xzap z2" d="M14,60 l1.5,-4 l1.5,4 l4,1.5 l-4,1.5 l-1.5,4 l-1.5,-4 l-4,-1.5 Z" fill="#ffe6ff"/>
   </svg>`,
